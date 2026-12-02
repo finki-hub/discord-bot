@@ -73,7 +73,7 @@ afterEach(async () => {
 const assertWire = (
   category: string,
   distinctId = 'discord-bot',
-  phase: null | string = null,
+  phase?: string,
 ) => {
   expect(blockedFetch).not.toHaveBeenCalled();
   expect(optionsUsed).toHaveLength(1);
@@ -98,10 +98,13 @@ const assertWire = (
     properties: {
       app_revision: revision,
       error_type: category,
-      phase,
+      ...(phase !== undefined && { phase }),
       service: 'discord-bot',
     },
   });
+  if (phase === undefined) {
+    expect(events[0]?.properties).not.toHaveProperty('phase');
+  }
   expect(events[0]?.properties).not.toHaveProperty('$process_person_profile');
   expect(events[0]?.properties['$exception_list']).toStrictEqual([
     {

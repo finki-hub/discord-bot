@@ -88,7 +88,6 @@ describe('analytics exception capture', () => {
         app_revision: 'a'.repeat(40),
         command: 'chat query command',
         error_type: 'error',
-        phase: null,
         service: 'discord-bot',
         surface: 'interaction',
       },
@@ -204,7 +203,6 @@ describe('analytics exception capture', () => {
         properties: {
           command: 'unknown',
           error_type: 'error',
-          phase: null,
           service: 'discord-bot',
           surface: 'unknown',
           ...revisionProps,
