@@ -1,0 +1,293 @@
+import { EmbedBuilder, type Message } from 'discord.js';
+
+import { logger } from '@/common/logger/index.js';
+import { errorCategory } from '@/common/utils/safeError.js';
+import { labels } from '@/translations/labels.js';
+
+import {
+  type AnnouncementCard,
+  type CardContext,
+  type ConsultationSlot,
+  type Course,
+  parseWidgets,
+  type Person,
+  type Room,
+  selectAnnouncements,
+  selectCourses,
+  selectPeople,
+  selectRooms,
+  selectSemesters,
+  type Semester,
+} from './cardSelection.js';
+
+const CARD_COLOR = 0x31_3d_9e;
+const MAX_CARDS = 6;
+// Discord allows 6000 characters across a message's embeds.
+const MAX_CARD_CHARACTERS = 5_500;
+const FIELD_LIMIT = 1_024;
+const MAX_SLOTS = 6;
+const MAX_WEEKS = 16;
+
+const clip = (value: string, max: number): string =>
+  value.length > max ? `${value.slice(0, max - 1)}…` : value;
+
+// 2026-12-03 as 3.12.2026.
+const formatDate = (isoDate: string): string => {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return `${day}.${month}.${year}`;
+};
+
+// "**среда 25.11.** 16:00–18:00 · ТМФ 320", as on the /staff card.
+const slotLine = ({ date, day, ends, place, starts }: ConsultationSlot) => {
+  const [, month, dayOfMonth] = date.split('-').map(Number);
+  const when = `**${day.toLocaleLowerCase('mk')} ${dayOfMonth}.${month}.**`;
+  return place === undefined
+    ? `${when} ${starts}–${ends}`
+    : `${when} ${starts}–${ends} · ${place}`;
+};
+
+// Lines that fit in one field, with "(+N)" for the ones left out.
+const fieldLines = (lines: readonly string[], max: number): string => {
+  const shown: string[] = [];
+
+  for (const line of lines.slice(0, max)) {
+    const left = lines.length - shown.length - 1;
+    const more = left > 0 ? `\n(+${left})` : '';
+    if ([...shown, line].join('\n').length + more.length > FIELD_LIMIT) {
+      break;
+    }
+    shown.push(line);
+  }
+
+  const hidden = lines.length - shown.length;
+  return hidden > 0 ? [...shown, `(+${hidden})`].join('\n') : shown.join('\n');
+};
+
+const card = () => new EmbedBuilder().setColor(CARD_COLOR);
+
+const addInline = (
+  embed: EmbedBuilder,
+  name: string,
+  value: string | undefined,
+) => {
+  if (value !== undefined) {
+    embed.addFields({ inline: true, name, value });
+  }
+};
+
+const personCard = ({ name, slots, staff }: Person): EmbedBuilder => {
+  const embed = card().setTitle(clip(name, 256));
+  const role = [staff?.title, staff?.position].filter(Boolean).join(' · ');
+
+  if (role !== '') {
+    embed.setDescription(role);
+  }
+  if (staff?.profile !== undefined) {
+    embed.setURL(staff.profile);
+  }
+  if (staff?.photo !== undefined) {
+    embed.setThumbnail(staff.photo);
+  }
+  if (staff?.office !== undefined) {
+    embed.addFields({
+      inline: true,
+      name: labels.cabinet,
+      value: staff.office,
+    });
+  }
+  if (staff?.email !== undefined) {
+    embed.addFields({ inline: true, name: labels.email, value: staff.email });
+  }
+  if (slots.length > 0) {
+    embed.addFields({
+      name: labels.consultations,
+      value: fieldLines(slots.map(slotLine), MAX_SLOTS),
+    });
+  }
+
+  return embed;
+};
+
+const SEMESTER_SEASON: Record<number, string> = { 0: 'летен', 1: 'зимски' };
+
+const courseCard = (course: Course): EmbedBuilder => {
+  const title =
+    course.abbreviation === undefined
+      ? course.name
+      : `${course.name} (${course.abbreviation})`;
+  const embed = card().setTitle(clip(title, 256));
+  const inline = (name: string, value: string | undefined) => {
+    addInline(embed, name, value);
+  };
+  const list = (name: string, values: readonly string[] | undefined) => {
+    if (values !== undefined && values.length > 0) {
+      embed.addFields({ name, value: clip(values.join(', '), FIELD_LIMIT) });
+    }
+  };
+
+  if (course.nameEn !== undefined) {
+    embed.setDescription(`*${course.nameEn}*`);
+  }
+
+  inline(labels.code, course.code);
+  inline(
+    labels.semester,
+    course.semester === undefined
+      ? undefined
+      : `${course.semester} (${SEMESTER_SEASON[course.semester % 2]})`,
+  );
+  inline(
+    labels.credits,
+    course.credits === undefined ? undefined : `${course.credits} ЕКТС`,
+  );
+  inline(labels.accreditation, course.accreditation);
+
+  if (course.prerequisites !== undefined) {
+    embed.addFields({
+      name: labels.prerequisite,
+      value: clip(course.prerequisites, FIELD_LIMIT),
+    });
+  }
+
+  list(labels.mandatoryFor, course.mandatory);
+  list(labels.electiveFor, course.elective);
+  list(labels.professors, course.professors);
+  list(labels.assistants, course.assistants);
+
+  if (course.topics !== undefined && course.topics.length > 0) {
+    embed.addFields({
+      name: labels.weeklyTopics,
+      value: fieldLines(
+        course.topics.map(
+          ({ exercise = '', lecture = exercise, week }) =>
+            `**${week}.** ${lecture}`,
+        ),
+        MAX_WEEKS,
+      ),
+    });
+  }
+
+  return embed;
+};
+
+const roomCard = (room: Room): EmbedBuilder => {
+  const embed = card().setTitle(clip(room.name, 256));
+  const inline = (name: string, value: string | undefined) => {
+    addInline(embed, name, value);
+  };
+
+  if (room.directions !== undefined) {
+    embed.setDescription(room.directions);
+  }
+  if (room.booking !== undefined) {
+    embed.setURL(room.booking);
+  }
+
+  inline(labels.building, room.building);
+  inline(labels.floor, room.floor === '0' ? labels.groundFloor : room.floor);
+  inline(
+    labels.capacity,
+    room.capacity === undefined ? undefined : String(room.capacity),
+  );
+  inline(labels.type, room.kind);
+
+  return embed;
+};
+
+const semesterCard = (semester: Semester): EmbedBuilder => {
+  const kind =
+    semester.kind === 'WINTER' ? labels.winterSemester : labels.summerSemester;
+  const embed = card()
+    .setTitle(`${kind} ${semester.year.replace('-', '/')}`)
+    .addFields(
+      { inline: true, name: labels.start, value: formatDate(semester.start) },
+      { inline: true, name: labels.end, value: formatDate(semester.end) },
+    );
+
+  if (
+    semester.enrollmentStart !== undefined &&
+    semester.enrollmentEnd !== undefined
+  ) {
+    embed.addFields({
+      inline: true,
+      name: labels.enrollment,
+      value: `${formatDate(semester.enrollmentStart)} – ${formatDate(semester.enrollmentEnd)}`,
+    });
+  }
+
+  return embed;
+};
+
+const announcementCard = (item: AnnouncementCard): EmbedBuilder => {
+  const embed = card()
+    .setTitle(clip(item.title, 256))
+    .setURL(item.url)
+    .setFooter({
+      text: `${item.board.charAt(0).toLocaleUpperCase('mk')}${item.board.slice(1)}`,
+    });
+
+  if (item.excerpt !== undefined) {
+    embed.setDescription(clip(item.excerpt, 400));
+  }
+  if (item.published !== undefined) {
+    embed.setTimestamp(
+      Temporal.Instant.from(`${item.published}T12:00:00Z`).epochMilliseconds,
+    );
+  }
+
+  return embed;
+};
+
+// The current minute in Skopje as YYYY-MM-DDTHH:MM.
+export const skopjeNow = (): string =>
+  Temporal.Now.plainDateTimeISO('Europe/Skopje').toString().slice(0, 16);
+
+// The cards for an answer, in the web chat's order, within Discord's limits.
+export const answerCards = (
+  widgets: readonly unknown[],
+  context: CardContext,
+): EmbedBuilder[] => {
+  const checked = parseWidgets(widgets);
+  if (checked.length === 0) {
+    return [];
+  }
+
+  const cards = [
+    ...selectCourses(checked, context).map(courseCard),
+    ...selectPeople(checked, context).map(personCard),
+    ...selectRooms(checked, context.answer).map(roomCard),
+    ...selectSemesters(checked, context.answer).map(semesterCard),
+    ...selectAnnouncements(checked, context.answer).map(announcementCard),
+  ];
+  const fitting: EmbedBuilder[] = [];
+  let characters = 0;
+
+  for (const embed of cards.slice(0, MAX_CARDS)) {
+    characters += embed.length;
+    if (characters > MAX_CARD_CHARACTERS) {
+      break;
+    }
+    fitting.push(embed);
+  }
+
+  return fitting;
+};
+
+// Sends the cards as their own message after the answer: answers suppress link
+// previews, and that flag hides every embed on the message. The answer stands
+// without them.
+export const sendCards = async (
+  embeds: EmbedBuilder[],
+  send: (embeds: EmbedBuilder[]) => Promise<Message>,
+): Promise<Message[]> => {
+  if (embeds.length === 0) {
+    return [];
+  }
+
+  try {
+    return [await send(embeds)];
+  } catch (error) {
+    logger.warn(`Failed sending answer cards (${errorCategory(error)})`);
+    return [];
+  }
+};

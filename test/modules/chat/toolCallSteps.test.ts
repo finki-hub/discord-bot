@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 
 import { logger } from '@/common/logger/index.js';
-import { registerConversation } from '@/modules/chat/utils/conversation.js';
+import {
+  getConversationHistory,
+  registerConversation,
+} from '@/modules/chat/utils/conversation.js';
 import { clearChatUserCache } from '@/modules/chat/utils/identity.js';
 import { handleChatMessage } from '@/modules/chat/utils/reply.js';
 import {
@@ -61,6 +64,27 @@ const contentOf = (payload: unknown): null | string =>
     ? payload.content
     : null;
 
+// The cards most recently sent after an answer, and the message they went in.
+const attached: { embeds: unknown[]; messageId: null | string } = {
+  embeds: [],
+  messageId: null,
+};
+
+const embedsOf = (payload: unknown): null | unknown[] =>
+  typeof payload === 'object' &&
+  payload !== null &&
+  'embeds' in payload &&
+  Array.isArray(payload.embeds)
+    ? payload.embeds
+    : null;
+
+// Records a message that carries cards and returns it as the sent message.
+const recordCards = (payload: unknown) => {
+  attached.embeds = embedsOf(payload) ?? [];
+  attached.messageId = 'cards-message-1';
+  return { id: attached.messageId };
+};
+
 // A sent Discord message whose edits are recorded and visible to a re-fetch.
 const fakeSentMessage = (id: string, contents: string[], initial: string) => {
   const sent = {
@@ -74,6 +98,7 @@ const fakeSentMessage = (id: string, contents: string[], initial: string) => {
       return sent;
     },
     fetch: async () => sent,
+    reply: async (payload: unknown) => recordCards(payload),
     id,
   };
   contents.push(initial);
@@ -93,7 +118,8 @@ const runInteraction = async (frames: readonly Frame[]) => {
       return sent;
     },
     fetchReply: async () => sent,
-    followUp: async () => ({}),
+    followUp: async (payload: unknown) =>
+      embedsOf(payload) === null ? {} : recordCards(payload),
     guild: null,
     replied: false,
     reply: async (payload: unknown) => {
@@ -181,7 +207,7 @@ const finalBody = (contents: string[]): string | undefined => {
   return footnote === -1 ? last : last.slice(0, footnote);
 };
 
-describe('tool call stream events', () => {
+const useStreamTestEnvironment = () => {
   const originalLoggerSilent = logger.silent;
 
   beforeEach(() => {
@@ -203,6 +229,10 @@ describe('tool call stream events', () => {
     clearChatUserCache('discord-user-1');
     logger.silent = originalLoggerSilent;
   });
+};
+
+describe('tool call stream events', () => {
+  useStreamTestEnvironment();
 
   test('parses tool events and ignores malformed ones', async () => {
     installFetchQueue([
@@ -365,6 +395,59 @@ describe('tool call stream events', () => {
       expect(contents.some((content) => content.includes('Преамбула\n'))).toBe(
         false,
       );
+    },
+  );
+});
+
+describe('answer cards', () => {
+  useStreamTestEnvironment();
+
+  test.each(answerPaths)(
+    'sends cards for what the $name answer names',
+    async ({ run }) => {
+      attached.embeds = [];
+      attached.messageId = null;
+      await run([
+        [
+          'widget',
+          {
+            id: 'call-1',
+            widget: {
+              rooms: [{ floor: '0', name: 'Б2.2' }, { name: '138' }],
+              type: 'rooms',
+            },
+          },
+        ],
+        ['widget', { id: 'call-2', widget: { type: 'unknown' } }],
+        token('Просторијата Б2.2 е во приземјето.'),
+        ['done', {}],
+      ]);
+
+      expect(
+        attached.embeds.map(
+          (embed) => (embed as { data: { title?: string } }).data.title,
+        ),
+      ).toStrictEqual(['Б2.2']);
+      // A reply to the cards continues the same conversation.
+      expect(getConversationHistory('cards-message-1')).toBeDefined();
+    },
+  );
+
+  test.each(answerPaths)(
+    'sends no cards when the $name answer names nothing',
+    async ({ run }) => {
+      attached.embeds = [];
+      attached.messageId = null;
+      await run([
+        [
+          'widget',
+          { id: 'call-1', widget: { rooms: [{ name: '138' }], type: 'rooms' } },
+        ],
+        token('Немам податок.'),
+        ['done', {}],
+      ]);
+
+      expect(attached.messageId).toBeNull();
     },
   );
 });

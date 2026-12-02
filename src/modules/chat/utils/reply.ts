@@ -14,6 +14,7 @@ import { commandErrors, commandResponses } from '@/translations/commands.js';
 
 import { SendPromptOptionsSchema } from '../schemas/Chat.js';
 import { ChatApiError } from '../schemas/Credentials.js';
+import { answerCards, sendCards, skopjeNow } from './cards.js';
 import {
   LLM_ERRORS,
   localizeStreamEvent,
@@ -113,6 +114,24 @@ const finalizeChatAnswer = async (params: {
     responseId,
   });
 };
+
+const replyWithCards = (
+  answer: Message,
+  state: StreamAccumulator,
+  question: string,
+) =>
+  sendCards(
+    answerCards(state.widgets ?? [], {
+      answer: state.answer,
+      now: skopjeNow(),
+      question,
+    }),
+    (embeds) =>
+      answer.reply({
+        allowedMentions: { parse: [], repliedUser: false },
+        embeds,
+      }),
+  );
 
 const handleConversationError = async (
   message: Message,
@@ -252,7 +271,13 @@ export const handleChatMessage = async (message: Message) => {
     });
 
     if (hasSavableAnswer(state)) {
-      const messageIds = messages.map((sent) => sent.id);
+      const cards = await replyWithCards(
+        messages.at(-1) ?? message,
+        state,
+        prompt,
+      );
+      // Replying to the cards continues the conversation too.
+      const messageIds = [...messages, ...cards].map((sent) => sent.id);
       registerConversation(
         inChatThread ? [message.channelId] : messageIds,
         [
