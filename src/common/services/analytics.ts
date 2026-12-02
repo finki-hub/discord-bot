@@ -28,7 +28,10 @@ const FALLBACK_DISTINCT_ID = 'discord-bot';
 // posthog-node waits up to 30s by default; `docker stop` SIGKILLs after 10s.
 const SHUTDOWN_TIMEOUT_MS = 2_000;
 
-const state: { client: null | PostHog } = { client: null };
+const state: { client: null | PostHog; shutdown: null | Promise<void> } = {
+  client: null,
+  shutdown: null,
+};
 
 const sanitizeExceptionForCapture = (category: string): Error => {
   const safeError = new Error(category);
@@ -64,15 +67,16 @@ export const initAnalytics = () => {
   logger.debug('PostHog analytics initialized');
 };
 
+// Signal and fatal-error handlers can overlap; they all await the same flush.
 export const shutdownAnalytics = async () => {
   const { client } = state;
 
-  if (client === null) {
-    return;
+  if (client !== null) {
+    state.client = null;
+    state.shutdown = client.shutdown(SHUTDOWN_TIMEOUT_MS);
   }
 
-  state.client = null;
-  await client.shutdown(SHUTDOWN_TIMEOUT_MS);
+  await state.shutdown;
 };
 
 const hashUserId = (userId: string): string =>

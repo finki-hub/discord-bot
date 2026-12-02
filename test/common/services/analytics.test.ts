@@ -60,11 +60,6 @@ describe('analytics exception capture', () => {
     await shutdownAnalytics();
   });
 
-  test('bounds the shutdown wait below the docker stop grace period', async () => {
-    await shutdownAnalytics();
-    expect(postHog.shutdown).toHaveBeenCalledExactlyOnceWith(2_000);
-  });
-
   test('uses SDK exception capture without exposing the original message', () => {
     vi.stubGlobal('__APP_REVISION__', 'a'.repeat(40));
     const error = Object.defineProperty(
@@ -258,6 +253,29 @@ describe('analytics shutdown', () => {
     initAnalytics();
     await shutdownAnalytics();
     expect(postHog.shutdown).toHaveBeenCalledExactlyOnceWith(2_000);
+  });
+
+  test('overlapping shutdowns wait for the same flush', async () => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
+    vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    postHog.shutdown.mockClear();
+    const flush = Promise.withResolvers<undefined>();
+    postHog.shutdown.mockReturnValueOnce(flush.promise);
+    initAnalytics();
+
+    const settled: string[] = [];
+    const first = shutdownAnalytics();
+    const second = (async () => {
+      await shutdownAnalytics();
+      settled.push('second');
+    })();
+    await Promise.resolve();
+    expect(settled).toStrictEqual([]);
+
+    flush.resolve(undefined);
+    await Promise.all([first, second]);
+    expect(settled).toStrictEqual(['second']);
+    expect(postHog.shutdown).toHaveBeenCalledOnce();
   });
 });
 
