@@ -7,7 +7,7 @@ export const StaffSchema = z.object({
   cabinet: optionalText,
   consultations: optionalUrl,
   courses: optionalUrl,
-  email: z.email(),
+  email: optionalText.pipe(z.email().optional()),
   name: z.string(),
   position: z.string(),
   profile: optionalUrl,
