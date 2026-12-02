@@ -16,22 +16,33 @@ const WEEKDAYS = [
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const TIME = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u);
-const FINKI_URL = z
-  .url({ hostname: /^(?:.+\.)?finki\.ukim\.mk$/u, protocol: /^https?$/u })
-  .optional()
-  .catch(undefined);
+const FINKI_LINK = z.url({
+  hostname: /^(?:.+\.)?finki\.ukim\.mk$/u,
+  protocol: /^https?$/u,
+});
+const FINKI_URL = FINKI_LINK.optional().catch(undefined);
 const TEXT = z.string().trim().min(1).optional().catch(undefined);
 const NAMES = z.array(z.string()).optional().catch(undefined);
 
+// A list keeps the entries that check out, so one bad entry does not drop the
+// whole card.
+const entries = <T extends z.ZodType>(entry: T) =>
+  z.array(z.unknown()).transform((list) =>
+    list.flatMap((item) => {
+      const parsed = entry.safeParse(item);
+      return parsed.success ? [parsed.data] : [];
+    }),
+  );
+
 const AnnouncementsSchema = z.object({
   board: z.string(),
-  items: z.array(
+  items: entries(
     z.object({
       excerpt: TEXT,
       id: z.number(),
       published: DATE.optional().catch(undefined),
       title: z.string().trim().min(1),
-      url: z.url(),
+      url: FINKI_LINK,
     }),
   ),
   type: z.literal('announcements'),
@@ -47,7 +58,7 @@ const SlotSchema = z.object({
 
 const ConsultationsSchema = z.object({
   name: z.string().trim().min(1),
-  slots: z.array(SlotSchema),
+  slots: entries(SlotSchema),
   type: z.literal('consultations'),
 });
 
@@ -78,7 +89,7 @@ const RoomSchema = z.object({
 });
 
 const RoomsSchema = z.object({
-  rooms: z.array(RoomSchema),
+  rooms: entries(RoomSchema),
   type: z.literal('rooms'),
 });
 
@@ -92,7 +103,7 @@ const SemesterSchema = z.object({
 });
 
 const SemestersSchema = z.object({
-  semesters: z.array(SemesterSchema),
+  semesters: entries(SemesterSchema),
   type: z.literal('semester'),
 });
 
@@ -121,7 +132,7 @@ const WeekSchema = z.object({
 const CourseTopicsSchema = z.object({
   code: z.string(),
   type: z.literal('courseTopics'),
-  weeks: z.array(WeekSchema),
+  weeks: entries(WeekSchema),
 });
 
 const WidgetSchema = z.discriminatedUnion('type', [

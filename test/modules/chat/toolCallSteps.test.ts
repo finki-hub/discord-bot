@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 
 import { logger } from '@/common/logger/index.js';
-import { registerConversation } from '@/modules/chat/utils/conversation.js';
+import {
+  getConversationHistory,
+  registerConversation,
+} from '@/modules/chat/utils/conversation.js';
 import { clearChatUserCache } from '@/modules/chat/utils/identity.js';
 import { handleChatMessage } from '@/modules/chat/utils/reply.js';
 import {
@@ -61,8 +64,26 @@ const contentOf = (payload: unknown): null | string =>
     ? payload.content
     : null;
 
-// The cards most recently attached to an answer.
-const attached: { embeds: unknown[] } = { embeds: [] };
+// The cards most recently sent after an answer, and the message they went in.
+const attached: { embeds: unknown[]; messageId: null | string } = {
+  embeds: [],
+  messageId: null,
+};
+
+const embedsOf = (payload: unknown): null | unknown[] =>
+  typeof payload === 'object' &&
+  payload !== null &&
+  'embeds' in payload &&
+  Array.isArray(payload.embeds)
+    ? payload.embeds
+    : null;
+
+// Records a message that carries cards and returns it as the sent message.
+const recordCards = (payload: unknown) => {
+  attached.embeds = embedsOf(payload) ?? [];
+  attached.messageId = 'cards-message-1';
+  return { id: attached.messageId };
+};
 
 // A sent Discord message whose edits are recorded and visible to a re-fetch.
 const fakeSentMessage = (id: string, contents: string[], initial: string) => {
@@ -74,17 +95,10 @@ const fakeSentMessage = (id: string, contents: string[], initial: string) => {
         sent.content = content;
         contents.push(content);
       }
-      if (
-        typeof payload === 'object' &&
-        payload !== null &&
-        'embeds' in payload &&
-        Array.isArray(payload.embeds)
-      ) {
-        attached.embeds = payload.embeds;
-      }
       return sent;
     },
     fetch: async () => sent,
+    reply: async (payload: unknown) => recordCards(payload),
     id,
   };
   contents.push(initial);
@@ -104,7 +118,8 @@ const runInteraction = async (frames: readonly Frame[]) => {
       return sent;
     },
     fetchReply: async () => sent,
-    followUp: async () => ({}),
+    followUp: async (payload: unknown) =>
+      embedsOf(payload) === null ? {} : recordCards(payload),
     guild: null,
     replied: false,
     reply: async (payload: unknown) => {
@@ -388,9 +403,10 @@ describe('answer cards', () => {
   useStreamTestEnvironment();
 
   test.each(answerPaths)(
-    'attaches cards for what the $name answer names',
+    'sends cards for what the $name answer names',
     async ({ run }) => {
       attached.embeds = [];
+      attached.messageId = null;
       await run([
         [
           'widget',
@@ -412,13 +428,16 @@ describe('answer cards', () => {
           (embed) => (embed as { data: { title?: string } }).data.title,
         ),
       ).toStrictEqual(['Б2.2']);
+      // A reply to the cards continues the same conversation.
+      expect(getConversationHistory('cards-message-1')).toBeDefined();
     },
   );
 
   test.each(answerPaths)(
-    'attaches no cards when the $name answer names nothing',
+    'sends no cards when the $name answer names nothing',
     async ({ run }) => {
       attached.embeds = [];
+      attached.messageId = null;
       await run([
         [
           'widget',
@@ -428,7 +447,7 @@ describe('answer cards', () => {
         ['done', {}],
       ]);
 
-      expect(attached.embeds).toStrictEqual([]);
+      expect(attached.messageId).toBeNull();
     },
   );
 });

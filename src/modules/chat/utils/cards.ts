@@ -1,8 +1,4 @@
-import {
-  EmbedBuilder,
-  type Message,
-  type MessageEditOptions,
-} from 'discord.js';
+import { EmbedBuilder, type Message } from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
 import { errorCategory } from '@/common/utils/safeError.js';
@@ -277,27 +273,21 @@ export const answerCards = (
   return fitting;
 };
 
-// Adds the cards under the answer's last message; the answer stands without them.
-export const attachCards = async ({
-  edit,
-  embeds,
-  message,
-}: {
-  edit?: (message: Message, options: MessageEditOptions) => Promise<unknown>;
-  embeds: EmbedBuilder[];
-  message: Message | undefined;
-}): Promise<void> => {
-  if (message === undefined || embeds.length === 0) {
-    return;
+// Sends the cards as their own message after the answer: answers suppress link
+// previews, and that flag hides every embed on the message. The answer stands
+// without them.
+export const sendCards = async (
+  embeds: EmbedBuilder[],
+  send: (embeds: EmbedBuilder[]) => Promise<Message>,
+): Promise<Message[]> => {
+  if (embeds.length === 0) {
+    return [];
   }
 
   try {
-    await (edit === undefined
-      ? message.edit({ embeds })
-      : edit(message, { embeds }));
+    return [await send(embeds)];
   } catch (error) {
-    logger.warn(`Failed attaching answer cards (${errorCategory(error)})`, {
-      guildId: message.guild?.id,
-    });
+    logger.warn(`Failed sending answer cards (${errorCategory(error)})`);
+    return [];
   }
 };

@@ -1,8 +1,8 @@
-import type { APIEmbed, Message, MessageEditOptions } from 'discord.js';
+import type { APIEmbed, EmbedBuilder, Message } from 'discord.js';
 
 import { describe, expect, test, vi } from 'vitest';
 
-import { answerCards, attachCards } from '@/modules/chat/utils/cards.js';
+import { answerCards, sendCards } from '@/modules/chat/utils/cards.js';
 
 const NOW = '2026-12-02T12:00';
 
@@ -127,6 +127,11 @@ describe('answer cards', () => {
               url: 'https://finki.ukim.mk/?p=2177',
             },
             {
+              id: 1,
+              title: 'Лажен оглас',
+              url: 'https://finki.example.com/?p=1',
+            },
+            {
               id: 21_779,
               title: 'Друг оглас',
               url: 'https://finki.ukim.mk/?p=21779',
@@ -135,7 +140,7 @@ describe('answer cards', () => {
           type: 'announcements',
         },
       ],
-      'Види https://finki.ukim.mk/?p=2177 за повеќе.',
+      'Види https://finki.ukim.mk/?p=2177 за повеќе. Лажен оглас.',
     );
 
     expect(cards.map((card) => card.title)).toStrictEqual([
@@ -180,23 +185,20 @@ describe('answer cards', () => {
     expect(Math.max(...lengths)).toBeLessThanOrEqual(1_024);
   });
 
-  test('edits ephemeral answers through the supplied edit', async () => {
-    const message = {} as Message;
-    const edit = vi.fn<
-      (target: Message, options: MessageEditOptions) => Promise<void>
-    >(async () => {});
-
-    await attachCards({
-      edit,
-      embeds: answerCards([staff], {
-        answer: 'Јоксимоски',
-        now: NOW,
-        question: '',
-      }),
-      message,
+  test('leaves the answer as it is when the cards cannot be sent', async () => {
+    const send = vi.fn<(embeds: EmbedBuilder[]) => Promise<Message>>(
+      async () => {
+        throw new Error('Missing Permissions');
+      },
+    );
+    const cards = answerCards([staff], {
+      answer: 'Јоксимоски',
+      now: NOW,
+      question: '',
     });
 
-    expect(edit).toHaveBeenCalledOnce();
-    expect(edit.mock.calls[0]?.[1].embeds).toHaveLength(1);
+    await expect(sendCards(cards, send)).resolves.toStrictEqual([]);
+    await expect(sendCards([], send)).resolves.toStrictEqual([]);
+    expect(send).toHaveBeenCalledOnce();
   });
 });
