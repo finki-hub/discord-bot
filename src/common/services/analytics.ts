@@ -25,6 +25,9 @@ const getRevisionProperties = (): { app_revision?: string } =>
 
 const FALLBACK_DISTINCT_ID = 'discord-bot';
 
+// posthog-node waits up to 30s by default; `docker stop` SIGKILLs after 10s.
+const SHUTDOWN_TIMEOUT_MS = 2_000;
+
 const state: { client: null | PostHog } = { client: null };
 
 const sanitizeExceptionForCapture = (category: string): Error => {
@@ -69,7 +72,7 @@ export const shutdownAnalytics = async () => {
   }
 
   state.client = null;
-  await client.shutdown();
+  await client.shutdown(SHUTDOWN_TIMEOUT_MS);
 };
 
 const hashUserId = (userId: string): string =>
@@ -235,6 +238,7 @@ export const trackLifecycle = (
   client.capture({
     distinctId: FALLBACK_DISTINCT_ID,
     event,
+    options: { process_person_profile: false },
     properties: {
       ...(props.guildCount !== undefined && { guild_count: props.guildCount }),
       ...(props.guildId !== undefined && { guild_id: props.guildId }),

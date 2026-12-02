@@ -37,6 +37,18 @@ test.each(['SIGINT', 'SIGTERM'])(
   },
 );
 
+test('a repeated signal during shutdown does not start a second shutdown', async () => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  mocks.shutdownAnalytics.mockReturnValueOnce(promise);
+  const first = handlers.get('SIGTERM')?.();
+  await handlers.get('SIGINT')?.();
+  await handlers.get('SIGTERM')?.();
+  resolve(undefined);
+  await first;
+  expect(mocks.shutdownAnalytics).toHaveBeenCalledOnce();
+  expect(exit).toHaveBeenCalledOnce();
+});
+
 test.each(['SIGINT', 'SIGTERM', 'uncaughtException', 'unhandledRejection'])(
   '%s still exits 1 when flush fails without logging the exception',
   async (event) => {

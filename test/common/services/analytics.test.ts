@@ -60,6 +60,11 @@ describe('analytics exception capture', () => {
     await shutdownAnalytics();
   });
 
+  test('bounds the shutdown wait below the docker stop grace period', async () => {
+    await shutdownAnalytics();
+    expect(postHog.shutdown).toHaveBeenCalledExactlyOnceWith(2_000);
+  });
+
   test('uses SDK exception capture without exposing the original message', () => {
     vi.stubGlobal('__APP_REVISION__', 'a'.repeat(40));
     const error = Object.defineProperty(
@@ -182,6 +187,7 @@ describe('analytics exception capture', () => {
         {
           distinctId: 'discord-bot',
           event: 'ready',
+          options: { process_person_profile: false },
           properties: {
             guild_count: 2,
             member_count: 3,
@@ -241,6 +247,17 @@ describe('analytics exception capture', () => {
     expect(debug).toHaveBeenCalledExactlyOnceWith(
       'Failed capturing exception in PostHog',
     );
+  });
+});
+
+describe('analytics shutdown', () => {
+  test('bounds the wait below the docker stop grace period', async () => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
+    vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    postHog.shutdown.mockClear();
+    initAnalytics();
+    await shutdownAnalytics();
+    expect(postHog.shutdown).toHaveBeenCalledExactlyOnceWith(2_000);
   });
 });
 

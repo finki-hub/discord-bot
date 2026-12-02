@@ -5,23 +5,34 @@ import {
 } from '@/common/services/analytics.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 
-const shutdown = async () => {
-  logger.info('Shutting down gracefully...');
+const createShutdown = () => {
+  let shuttingDown = false;
 
-  let code = 0;
+  return async () => {
+    if (shuttingDown) {
+      return;
+    }
 
-  try {
-    await shutdownAnalytics();
-  } catch (error) {
-    logger.error(`Failed shutting down gracefully (${errorCategory(error)})`);
-    code = 1;
-  }
+    shuttingDown = true;
+    logger.info('Shutting down gracefully...');
 
-  // eslint-disable-next-line n/no-process-exit, unicorn/no-process-exit -- the bot intentionally exits after graceful shutdown signals
-  process.exit(code);
+    let code = 0;
+
+    try {
+      await shutdownAnalytics();
+    } catch (error) {
+      logger.error(`Failed shutting down gracefully (${errorCategory(error)})`);
+      code = 1;
+    }
+
+    // eslint-disable-next-line n/no-process-exit, unicorn/no-process-exit -- the bot intentionally exits after graceful shutdown signals
+    process.exit(code);
+  };
 };
 
 export const attachProcessListeners = () => {
+  const shutdown = createShutdown();
+
   process.on('SIGINT', shutdown);
 
   process.on('SIGTERM', shutdown);

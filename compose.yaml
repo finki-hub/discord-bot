@@ -19,8 +19,8 @@ services:
       PUBAPI_URL: ${PUBAPI_URL:-}
       PUBAPI_API_KEY: ${PUBAPI_API_KEY:-}
       POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
-      POSTHOG_KEY: ${POSTHOG_KEY}
-      POSTHOG_SALT: ${POSTHOG_SALT}
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_SALT: ${POSTHOG_SALT:-}
       TOKEN: ${TOKEN}
       TZ: ${TZ}
     image: finki-hub/discord-bot:latest
