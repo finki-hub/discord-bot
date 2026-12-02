@@ -17,12 +17,15 @@ const toChoice = (value: string) => ({
 export const createAutocompleteOptions = (
   options: Array<[string, string]>,
   term: string,
-) =>
-  options
-    .filter(([key]) => key.toLowerCase().includes(term.toLowerCase()))
+) => {
+  const normalizedTerm = term.trim().toLowerCase();
+
+  return options
+    .filter(([key]) => key.toLowerCase().includes(normalizedTerm))
     .map(([, value]) => toChoice(value))
     .filter(
       (choice, index, array) =>
         array.findIndex((item) => item.value === choice.value) === index,
     )
     .slice(0, MAX_CHOICES);
+};
