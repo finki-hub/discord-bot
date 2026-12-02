@@ -182,6 +182,7 @@ describe('analytics exception capture', () => {
         {
           distinctId: 'discord-bot',
           event: 'ready',
+          options: { process_person_profile: false },
           properties: {
             guild_count: 2,
             member_count: 3,
@@ -241,6 +242,40 @@ describe('analytics exception capture', () => {
     expect(debug).toHaveBeenCalledExactlyOnceWith(
       'Failed capturing exception in PostHog',
     );
+  });
+});
+
+describe('analytics shutdown', () => {
+  test('bounds the wait below the docker stop grace period', async () => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
+    vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    postHog.shutdown.mockClear();
+    initAnalytics();
+    await shutdownAnalytics();
+    expect(postHog.shutdown).toHaveBeenCalledExactlyOnceWith(2_000);
+  });
+
+  test('overlapping shutdowns wait for the same flush', async () => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
+    vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    postHog.shutdown.mockClear();
+    const flush = Promise.withResolvers<undefined>();
+    postHog.shutdown.mockReturnValueOnce(flush.promise);
+    initAnalytics();
+
+    const settled: string[] = [];
+    const first = shutdownAnalytics();
+    const second = (async () => {
+      await shutdownAnalytics();
+      settled.push('second');
+    })();
+    await Promise.resolve();
+    expect(settled).toStrictEqual([]);
+
+    flush.resolve(undefined);
+    await Promise.all([first, second]);
+    expect(settled).toStrictEqual(['second']);
+    expect(postHog.shutdown).toHaveBeenCalledOnce();
   });
 });
 
