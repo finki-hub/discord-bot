@@ -267,10 +267,8 @@ const EXCEPTION_PHASES = new Set([
   'unhandled_rejection',
 ]);
 
-const allowedLabel = (value: string | undefined, allowed: Set<string>) => {
-  if (value === undefined) return null;
-  return allowed.has(value) ? value : 'unknown';
-};
+const allowedLabel = (value: string, allowed: Set<string>) =>
+  allowed.has(value) ? value : 'unknown';
 
 export const captureException = (
   error: unknown,
@@ -292,11 +290,17 @@ export const captureException = (
       distinctId,
       options: { process_person_profile: false },
       properties: {
-        command: allowedLabel(props.command, EXCEPTION_COMMANDS),
+        ...(props.command !== undefined && {
+          command: allowedLabel(props.command, EXCEPTION_COMMANDS),
+        }),
         error_type: category,
-        phase: allowedLabel(props.phase, EXCEPTION_PHASES),
+        ...(props.phase !== undefined && {
+          phase: allowedLabel(props.phase, EXCEPTION_PHASES),
+        }),
         service: SERVICE,
-        surface: allowedLabel(props.surface, EXCEPTION_SURFACES),
+        ...(props.surface !== undefined && {
+          surface: allowedLabel(props.surface, EXCEPTION_SURFACES),
+        }),
         ...getRevisionProperties(),
       },
     });

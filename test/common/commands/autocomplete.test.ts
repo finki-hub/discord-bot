@@ -17,6 +17,18 @@ test('filters, deduplicates, and maps to choices', () => {
   expect(options).toEqual([{ name: 'Learnify', value: 'Learnify' }]);
 });
 
+test('trims surrounding whitespace from the search term', () => {
+  const options = createAutocompleteOptions(
+    [
+      ['Калкулус', 'Калкулус'],
+      ['Архива', 'Архива'],
+    ],
+    '  калк  ',
+  );
+
+  expect(options).toEqual([{ name: 'Калкулус', value: 'Калкулус' }]);
+});
+
 test('keeps at most 25 choices', () => {
   const options = createAutocompleteOptions(
     Array.from({ length: 30 }, (_, index) => [
