@@ -61,6 +61,9 @@ const contentOf = (payload: unknown): null | string =>
     ? payload.content
     : null;
 
+// The cards most recently attached to an answer.
+const attached: { embeds: unknown[] } = { embeds: [] };
+
 // A sent Discord message whose edits are recorded and visible to a re-fetch.
 const fakeSentMessage = (id: string, contents: string[], initial: string) => {
   const sent = {
@@ -70,6 +73,14 @@ const fakeSentMessage = (id: string, contents: string[], initial: string) => {
       if (content !== null) {
         sent.content = content;
         contents.push(content);
+      }
+      if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        'embeds' in payload &&
+        Array.isArray(payload.embeds)
+      ) {
+        attached.embeds = payload.embeds;
       }
       return sent;
     },
@@ -181,7 +192,7 @@ const finalBody = (contents: string[]): string | undefined => {
   return footnote === -1 ? last : last.slice(0, footnote);
 };
 
-describe('tool call stream events', () => {
+const useStreamTestEnvironment = () => {
   const originalLoggerSilent = logger.silent;
 
   beforeEach(() => {
@@ -203,6 +214,10 @@ describe('tool call stream events', () => {
     clearChatUserCache('discord-user-1');
     logger.silent = originalLoggerSilent;
   });
+};
+
+describe('tool call stream events', () => {
+  useStreamTestEnvironment();
 
   test('parses tool events and ignores malformed ones', async () => {
     installFetchQueue([
@@ -365,6 +380,55 @@ describe('tool call stream events', () => {
       expect(contents.some((content) => content.includes('Преамбула\n'))).toBe(
         false,
       );
+    },
+  );
+});
+
+describe('answer cards', () => {
+  useStreamTestEnvironment();
+
+  test.each(answerPaths)(
+    'attaches cards for what the $name answer names',
+    async ({ run }) => {
+      attached.embeds = [];
+      await run([
+        [
+          'widget',
+          {
+            id: 'call-1',
+            widget: {
+              rooms: [{ floor: '0', name: 'Б2.2' }, { name: '138' }],
+              type: 'rooms',
+            },
+          },
+        ],
+        ['widget', { id: 'call-2', widget: { type: 'unknown' } }],
+        token('Просторијата Б2.2 е во приземјето.'),
+        ['done', {}],
+      ]);
+
+      expect(
+        attached.embeds.map(
+          (embed) => (embed as { data: { title?: string } }).data.title,
+        ),
+      ).toStrictEqual(['Б2.2']);
+    },
+  );
+
+  test.each(answerPaths)(
+    'attaches no cards when the $name answer names nothing',
+    async ({ run }) => {
+      attached.embeds = [];
+      await run([
+        [
+          'widget',
+          { id: 'call-1', widget: { rooms: [{ name: '138' }], type: 'rooms' } },
+        ],
+        token('Немам податок.'),
+        ['done', {}],
+      ]);
+
+      expect(attached.embeds).toStrictEqual([]);
     },
   );
 });

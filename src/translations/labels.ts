@@ -1,6 +1,7 @@
 export const labels = {
   accreditation: 'Акредитација',
   assistants: 'Асистенти',
+  building: 'Зграда',
   cabinet: 'Кабинет',
   capacity: 'Капацитет',
   channel: 'Канал',
@@ -9,13 +10,19 @@ export const labels = {
   commands: 'Команди',
   consultations: 'Консултации',
   courses: 'Предмети',
+  credits: 'Кредити',
   description: 'Опис',
+  electiveFor: 'Изборен на',
   email: 'Електронска пошта',
+  end: 'Крај',
   enrolledStudents: 'Запишани студенти',
+  enrollment: 'Запишување',
   floor: 'Кат',
+  groundFloor: 'Приземје',
   level: 'Ниво',
   links: 'Линкови',
   location: 'Локација',
+  mandatoryFor: 'Задолжителен на',
   mastersCourse: 'Магистерски студии',
   mastersCourseNote:
     'Предмет од магистерските студии; не е дел од додипломските акредитации.',
@@ -34,9 +41,13 @@ export const labels = {
   retiredPlural: 'Пензионирани',
   semester: 'Семестар',
   staff: 'Кадар',
+  start: 'Почеток',
+  summerSemester: 'Летен семестар',
   title: 'Звање',
   type: 'Тип',
   unknown: '?',
+  weeklyTopics: 'Теми по недели',
+  winterSemester: 'Зимски семестар',
 };
 
 export const toolStatusLabels = new Map<string, string>([

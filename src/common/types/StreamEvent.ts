@@ -12,4 +12,5 @@ export type StreamEvent =
   | { text: string; type: 'thinking' }
   | { text: string; type: 'token' }
   | { type: 'done' }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  | { type: 'widget'; widget: unknown };

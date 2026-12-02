@@ -137,6 +137,10 @@ const toStreamEvent = (sse: {
         type: 'tool_result',
       };
     }
+    case 'widget':
+      return payload['widget'] === undefined
+        ? null
+        : { type: 'widget', widget: payload['widget'] };
     default:
       return null;
   }
@@ -147,6 +151,8 @@ export type StreamAccumulator = {
   errored: boolean;
   // Text written after a tool call starts a new paragraph in the saved answer.
   segmentBreak?: boolean;
+  // Structured tool results the cards under the answer are drawn from.
+  widgets?: unknown[];
 };
 
 export const applyStreamEvent = (
@@ -190,6 +196,9 @@ export const applyStreamEvent = (
       state.segmentBreak = state.answer !== '';
       break;
     case 'tool_result':
+      break;
+    case 'widget':
+      state.widgets = [...(state.widgets ?? []), event.widget];
       break;
   }
 };

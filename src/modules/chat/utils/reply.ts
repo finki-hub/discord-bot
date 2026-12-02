@@ -14,6 +14,7 @@ import { commandErrors, commandResponses } from '@/translations/commands.js';
 
 import { SendPromptOptionsSchema } from '../schemas/Chat.js';
 import { ChatApiError } from '../schemas/Credentials.js';
+import { answerCards, attachCards, skopjeNow } from './cards.js';
 import {
   LLM_ERRORS,
   localizeStreamEvent,
@@ -262,6 +263,15 @@ export const handleChatMessage = async (message: Message) => {
         ],
         persistence.session,
       );
+
+      await attachCards({
+        embeds: answerCards(state.widgets ?? [], {
+          answer: state.answer,
+          now: skopjeNow(),
+          question: prompt,
+        }),
+        message: messages.at(-1),
+      });
 
       await appendAnswerFootnote({
         lastMessage: messages.at(-1),

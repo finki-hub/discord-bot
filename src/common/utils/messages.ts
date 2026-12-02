@@ -421,6 +421,9 @@ const applyViewEvent = (view: StreamView, event: StreamEvent): FlushMode => {
       return applyToolCall(view, event);
     case 'tool_result':
       break;
+    case 'widget':
+      // Drawn as cards once the answer is complete.
+      return 'none';
   }
 
   // Results arrive in any order; match them to their call by id.
