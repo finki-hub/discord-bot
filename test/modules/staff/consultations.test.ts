@@ -90,3 +90,39 @@ describe('the staff card consultations', () => {
     expect(textOf(null)).not.toContain(labels.noConsultations);
   });
 });
+
+describe('a staff member without an email', () => {
+  test('parses from null, a blank or no value, and the card shows a dash', () => {
+    const base = {
+      active: true,
+      name: 'Мануел Трајчев',
+      position: 'Демонстратор',
+      title: 'дипл. инж.',
+    };
+
+    for (const email of [null, '', '  ', undefined]) {
+      expect(StaffSchema.parse({ ...base, email }).email).toBeUndefined();
+    }
+
+    const text = JSON.stringify(
+      getStaffComponent(StaffSchema.parse(base)).toJSON(),
+    );
+
+    expect(text).toContain(
+      JSON.stringify(`**${labels.email}:**\n-`).slice(1, -1),
+    );
+    expect(text).not.toContain('mailto:');
+  });
+
+  test('refuses a value that is not an email', () => {
+    expect(() =>
+      StaffSchema.parse({
+        active: true,
+        email: 'not an email',
+        name: 'Име',
+        position: 'Доцент',
+        title: 'д-р',
+      }),
+    ).toThrow();
+  });
+});

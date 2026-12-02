@@ -80,11 +80,12 @@ export const getStaffComponent = (
       separator.setDivider(false).setSpacing(SeparatorSpacingSize.Small),
     )
     .addTextDisplayComponents((textDisplay) => {
-      const mailtoLink = `mailto:${information.email}`;
+      const email =
+        information.email === undefined
+          ? '-'
+          : hyperlink(information.email, `mailto:${information.email}`);
 
-      return textDisplay.setContent(
-        `**${labels.email}:**\n${hyperlink(information.email, mailtoLink)}`,
-      );
+      return textDisplay.setContent(`**${labels.email}:**\n${email}`);
     });
 
   if (consultations !== null) {
