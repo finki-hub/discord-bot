@@ -14,7 +14,7 @@ import { commandErrors, commandResponses } from '@/translations/commands.js';
 
 import { SendPromptOptionsSchema } from '../schemas/Chat.js';
 import { ChatApiError } from '../schemas/Credentials.js';
-import { answerCards, sendCards, skopjeNow } from './cards.js';
+import { answerCards, showCards, skopjeNow } from './cards.js';
 import {
   LLM_ERRORS,
   localizeStreamEvent,
@@ -115,23 +115,24 @@ const finalizeChatAnswer = async (params: {
   });
 };
 
-const replyWithCards = (
+const showReplyCards = (
   answer: Message,
   state: StreamAccumulator,
   question: string,
 ) =>
-  sendCards(
-    answerCards(state.widgets ?? [], {
+  showCards({
+    embeds: answerCards(state.widgets ?? [], {
       answer: state.answer,
       now: skopjeNow(),
       question,
     }),
-    (embeds) =>
+    message: answer,
+    send: (embeds) =>
       answer.reply({
         allowedMentions: { parse: [], repliedUser: false },
         embeds,
       }),
-  );
+  });
 
 const handleConversationError = async (
   message: Message,
@@ -271,7 +272,8 @@ export const handleChatMessage = async (message: Message) => {
     });
 
     if (hasSavableAnswer(state)) {
-      const cards = await replyWithCards(
+      // Later edits start from the message the cards went on.
+      const { answer: lastAnswer, cards } = await showReplyCards(
         messages.at(-1) ?? message,
         state,
         prompt,
@@ -289,7 +291,7 @@ export const handleChatMessage = async (message: Message) => {
       );
 
       await appendAnswerFootnote({
-        lastMessage: messages.at(-1),
+        lastMessage: lastAnswer,
         message,
         persistence,
         timing: { startedAt },
@@ -300,7 +302,7 @@ export const handleChatMessage = async (message: Message) => {
         channelId: message.channelId,
         conversationId,
         guildId: message.guild?.id ?? null,
-        lastMessage: messages.at(-1),
+        lastMessage: lastAnswer,
         question: prompt,
         responseId: capture.responseId,
         state,

@@ -24,7 +24,7 @@ import { commandErrors, commandResponses } from '@/translations/commands.js';
 
 import type { SendPromptOptions } from '../schemas/Chat.js';
 
-import { answerCards, sendCards, skopjeNow } from './cards.js';
+import { answerCards, showCards, skopjeNow } from './cards.js';
 import {
   LLM_ERRORS,
   localizeStreamEvent,
@@ -123,7 +123,6 @@ const finalizeAnswer = async ({
   startedAt,
   state,
 }: FinalizeAnswerOptions): Promise<boolean> => {
-  const lastMessage = messages.at(-1);
   const originalMessageId = messages[0]?.id;
   const ephemeral = interaction.ephemeral === true;
   const editEphemeralMessage = ephemeral
@@ -139,19 +138,24 @@ const finalizeAnswer = async ({
           : interaction.webhook.editMessage(message, editOptions)
     : undefined;
 
-  const cards = await sendCards(
-    answerCards(state.widgets ?? [], {
+  // Later edits start from the message the cards went on.
+  const { answer: lastMessage, cards } = await showCards({
+    ...(editEphemeralComponents !== undefined && {
+      edit: editEphemeralComponents,
+    }),
+    embeds: answerCards(state.widgets ?? [], {
       answer: state.answer,
       now: skopjeNow(),
       question: options.messages.at(-1)?.content ?? '',
     }),
-    (embeds) =>
+    message: messages.at(-1),
+    send: (embeds) =>
       interaction.followUp({
         allowedMentions: { parse: [] },
         embeds,
         ...(ephemeral && { flags: MessageFlags.Ephemeral }),
       }),
-  );
+  });
 
   // Replying to the cards continues the conversation too.
   const messageIds = [...messages, ...cards].map((message) => message.id);

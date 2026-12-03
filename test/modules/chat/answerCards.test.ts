@@ -2,7 +2,11 @@ import type { APIEmbed, EmbedBuilder, Message } from 'discord.js';
 
 import { describe, expect, test, vi } from 'vitest';
 
-import { answerCards, sendCards } from '@/modules/chat/utils/cards.js';
+import {
+  answerCards,
+  showCards,
+  wrapLinks,
+} from '@/modules/chat/utils/cards.js';
 
 const NOW = '2026-12-02T12:00';
 
@@ -216,20 +220,86 @@ describe('answer cards', () => {
     expect(Math.max(...lengths)).toBeLessThanOrEqual(1_024);
   });
 
-  test('leaves the answer as it is when the cards cannot be sent', async () => {
+  test('wraps links so the answer shows no previews', () => {
+    expect(
+      wrapLinks(
+        'Види [огласот](https://finki.ukim.mk/?p=1), https://finki.ukim.mk/a. ' +
+          '(https://finki.ukim.mk/b) **https://finki.ukim.mk/c** <https://finki.ukim.mk/d>',
+      ),
+    ).toBe(
+      'Види [огласот](<https://finki.ukim.mk/?p=1>), <https://finki.ukim.mk/a>. ' +
+        '(<https://finki.ukim.mk/b>) **<https://finki.ukim.mk/c>** <https://finki.ukim.mk/d>',
+    );
+  });
+});
+
+const cardsFor = () =>
+  answerCards([staff], { answer: 'Јоксимоски', now: NOW, question: '' });
+
+const answerMessage = (content: string) => {
+  const edited = { id: 'answer' } as Message;
+  const message = {
+    content,
+    edit: vi.fn<(options: unknown) => Promise<Message>>(async () => edited),
+    fetch: async () => message,
+  };
+  return { edited, message };
+};
+
+describe('showing cards', () => {
+  test('shows the cards on the answer itself', async () => {
+    const { edited, message } = answerMessage('Види https://finki.ukim.mk/a');
+    const send = vi.fn<(embeds: EmbedBuilder[]) => Promise<Message>>();
+
+    const shown = await showCards({
+      embeds: cardsFor(),
+      message: message as unknown as Message,
+      send,
+    });
+
+    expect(shown).toStrictEqual({ answer: edited, cards: [] });
+    expect(message.edit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: 'Види <https://finki.ukim.mk/a>',
+        flags: [],
+      }),
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  test('sends the cards apart when the answer has no room', async () => {
+    const { message } = answerMessage(`${'а'.repeat(1_999)} https://x.mk`);
+    const cards = { id: 'cards' } as Message;
+    const send = vi.fn<(embeds: EmbedBuilder[]) => Promise<Message>>(
+      async () => cards,
+    );
+
+    const shown = await showCards({
+      embeds: cardsFor(),
+      message: message as unknown as Message,
+      send,
+    });
+
+    expect(shown.cards).toStrictEqual([cards]);
+    expect(message.edit).not.toHaveBeenCalled();
+  });
+
+  test('leaves the answer as it is when the cards cannot be shown', async () => {
+    const { message } = answerMessage('Јоксимоски');
+    message.edit.mockRejectedValueOnce(new Error('Missing Permissions'));
     const send = vi.fn<(embeds: EmbedBuilder[]) => Promise<Message>>(
       async () => {
         throw new Error('Missing Permissions');
       },
     );
-    const cards = answerCards([staff], {
-      answer: 'Јоксимоски',
-      now: NOW,
-      question: '',
+
+    const shown = await showCards({
+      embeds: cardsFor(),
+      message: message as unknown as Message,
+      send,
     });
 
-    await expect(sendCards(cards, send)).resolves.toStrictEqual([]);
-    await expect(sendCards([], send)).resolves.toStrictEqual([]);
+    expect(shown).toStrictEqual({ answer: message, cards: [] });
     expect(send).toHaveBeenCalledOnce();
   });
 });
