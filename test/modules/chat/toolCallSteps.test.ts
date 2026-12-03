@@ -5,10 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 
 import { logger } from '@/common/logger/index.js';
-import {
-  getConversationHistory,
-  registerConversation,
-} from '@/modules/chat/utils/conversation.js';
+import { registerConversation } from '@/modules/chat/utils/conversation.js';
 import { clearChatUserCache } from '@/modules/chat/utils/identity.js';
 import { handleChatMessage } from '@/modules/chat/utils/reply.js';
 import {
@@ -23,6 +20,7 @@ import { installFetchQueue, streamOptionsFor } from './streamFixture.js';
 
 const USER_ID = '00000000-0000-4000-8000-000000000002';
 const SEARCH = 'search_knowledge_base';
+const ANSWER_ID = /response-1$/u;
 
 type Frame = readonly [event: string, data: unknown];
 
@@ -64,11 +62,12 @@ const contentOf = (payload: unknown): null | string =>
     ? payload.content
     : null;
 
-// The cards most recently sent after an answer, and the message they went in.
-const attached: { embeds: unknown[]; messageId: null | string } = {
-  embeds: [],
-  messageId: null,
-};
+// The cards most recently shown, the message they went on and its new flags.
+const attached: {
+  embeds: unknown[];
+  flags: unknown;
+  messageId: null | string;
+} = { embeds: [], flags: undefined, messageId: null };
 
 const embedsOf = (payload: unknown): null | unknown[] =>
   typeof payload === 'object' &&
@@ -79,10 +78,14 @@ const embedsOf = (payload: unknown): null | unknown[] =>
     : null;
 
 // Records a message that carries cards and returns it as the sent message.
-const recordCards = (payload: unknown) => {
+const recordCards = (payload: unknown, messageId = 'cards-message-1') => {
   attached.embeds = embedsOf(payload) ?? [];
-  attached.messageId = 'cards-message-1';
-  return { id: attached.messageId };
+  attached.flags =
+    typeof payload === 'object' && payload !== null && 'flags' in payload
+      ? payload.flags
+      : undefined;
+  attached.messageId = messageId;
+  return { id: messageId };
 };
 
 // A sent Discord message whose edits are recorded and visible to a re-fetch.
@@ -94,6 +97,9 @@ const fakeSentMessage = (id: string, contents: string[], initial: string) => {
       if (content !== null) {
         sent.content = content;
         contents.push(content);
+      }
+      if (embedsOf(payload) !== null) {
+        recordCards(payload, id);
       }
       return sent;
     },
@@ -403,11 +409,11 @@ describe('answer cards', () => {
   useStreamTestEnvironment();
 
   test.each(answerPaths)(
-    'sends cards for what the $name answer names',
+    'shows cards on the $name answer for what it names',
     async ({ run }) => {
       attached.embeds = [];
       attached.messageId = null;
-      await run([
+      const contents = await run([
         [
           'widget',
           {
@@ -419,22 +425,28 @@ describe('answer cards', () => {
           },
         ],
         ['widget', { id: 'call-2', widget: { type: 'unknown' } }],
-        token('Просторијата Б2.2 е во приземјето.'),
+        token(
+          'Просторијата Б2.2 е во приземјето. Види https://finki.ukim.mk/b22.',
+        ),
         ['done', {}],
       ]);
 
+      expect(attached.messageId).toMatch(ANSWER_ID);
+      // The edit lifts the flag that hides embeds and wraps the link instead.
+      expect(attached.flags).toStrictEqual([]);
+      expect(finalBody(contents)).toBe(
+        'Просторијата Б2.2 е во приземјето. Види <https://finki.ukim.mk/b22>.',
+      );
       expect(
         attached.embeds.map(
           (embed) => (embed as { data: { title?: string } }).data.title,
         ),
       ).toStrictEqual(['Б2.2']);
-      // A reply to the cards continues the same conversation.
-      expect(getConversationHistory('cards-message-1')).toBeDefined();
     },
   );
 
   test.each(answerPaths)(
-    'sends no cards when the $name answer names nothing',
+    'shows no cards when the $name answer names nothing',
     async ({ run }) => {
       attached.embeds = [];
       attached.messageId = null;

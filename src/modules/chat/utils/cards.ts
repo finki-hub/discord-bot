@@ -1,6 +1,11 @@
-import { EmbedBuilder, type Message } from 'discord.js';
+import {
+  EmbedBuilder,
+  type Message,
+  type MessageEditOptions,
+} from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
+import { allowedMentions } from '@/common/utils/messages.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 import { labels } from '@/translations/labels.js';
 
@@ -273,21 +278,96 @@ export const answerCards = (
   return fitting;
 };
 
-// Sends the cards as their own message after the answer: answers suppress link
-// previews, and that flag hides every embed on the message. The answer stands
-// without them.
-export const sendCards = async (
+const MAX_MESSAGE_LENGTH = 2_000;
+const MASKED_LINK = /\]\((?<url>https?:\/\/[^\s<>)]+)\)/gu;
+const BARE_LINK = /(?<!<)https?:\/\/[^\s<>*)\]]+/gu;
+const TRAILING_PUNCTUATION = new Set(['!', '"', "'", ',', '.', ':', ';', '?']);
+
+// A link ends before the punctuation that closes its sentence.
+const splitTrailing = (url: string): [string, string] => {
+  let end = url.length;
+  while (end > 0 && TRAILING_PUNCTUATION.has(url.charAt(end - 1))) {
+    end -= 1;
+  }
+  return [url.slice(0, end), url.slice(end)];
+};
+
+// Links in angle brackets get no preview, so the answer can show its cards
+// without the link previews it otherwise suppresses.
+export const wrapLinks = (text: string): string =>
+  text
+    .replaceAll(MASKED_LINK, (_match, url: string) => `](<${url}>)`)
+    .replaceAll(BARE_LINK, (url) => {
+      const [link, trailing] = splitTrailing(url);
+      return `<${link}>${trailing}`;
+    });
+
+type EditAnswer = (
+  message: Message,
+  options: MessageEditOptions,
+) => Promise<Message>;
+
+// Adds the cards to the answer's last message. Answers are sent with link
+// previews suppressed, a flag that hides every embed, so the edit lifts it and
+// wraps the links instead. Returns the edited message, whose flags later edits
+// must start from, or null when the cards could not go on the answer.
+const cardsOnAnswer = async (
+  message: Message,
+  embeds: EmbedBuilder[],
+  edit: EditAnswer | undefined,
+): Promise<Message | null> => {
+  try {
+    // Ephemeral answers cannot be re-fetched; their caller keeps them current.
+    const current = edit === undefined ? await message.fetch() : message;
+    const content = wrapLinks(current.content);
+
+    if (content.length > MAX_MESSAGE_LENGTH) {
+      return null;
+    }
+
+    const options = { ...allowedMentions(), content, embeds, flags: [] };
+    return await (edit === undefined
+      ? current.edit(options)
+      : edit(current, options));
+  } catch (error) {
+    logger.warn(`Failed adding answer cards (${errorCategory(error)})`);
+    return null;
+  }
+};
+
+const sendCards = async (
   embeds: EmbedBuilder[],
   send: (embeds: EmbedBuilder[]) => Promise<Message>,
 ): Promise<Message[]> => {
-  if (embeds.length === 0) {
-    return [];
-  }
-
   try {
     return [await send(embeds)];
   } catch (error) {
     logger.warn(`Failed sending answer cards (${errorCategory(error)})`);
     return [];
   }
+};
+
+// Shows the cards on the answer, or in a message of their own when the answer
+// has no room for them. `answer` is the message later edits must use, and
+// `cards` any message sent for the cards alone.
+export const showCards = async ({
+  edit,
+  embeds,
+  message,
+  send,
+}: {
+  edit?: EditAnswer;
+  embeds: EmbedBuilder[];
+  message: Message | undefined;
+  send: (embeds: EmbedBuilder[]) => Promise<Message>;
+}): Promise<{ answer: Message | undefined; cards: Message[] }> => {
+  if (message === undefined || embeds.length === 0) {
+    return { answer: message, cards: [] };
+  }
+
+  const edited = await cardsOnAnswer(message, embeds, edit);
+
+  return edited === null
+    ? { answer: message, cards: await sendCards(embeds, send) }
+    : { answer: edited, cards: [] };
 };
