@@ -61,6 +61,7 @@ export const handleAutocomplete = async (
     await respondWithNoAutocompleteChoices(interaction);
   }
 
+  // trackInteraction drops successful autocompletes; only errors are sent.
   trackInteraction(interaction.user.id, {
     command: interaction.commandName,
     durationMs: Date.now() - startedAt,
