@@ -185,7 +185,12 @@ export const trackInteraction = (
 ): void => {
   const { client } = state;
 
-  if (client === null) {
+  // Autocomplete fires on every keystroke and carries no query, so only its
+  // failures are worth an event.
+  if (
+    client === null ||
+    (props.type === 'autocomplete' && props.outcome === 'ok')
+  ) {
     return;
   }
 
