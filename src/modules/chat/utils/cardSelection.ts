@@ -512,11 +512,29 @@ const answerDays = (answer: string): Set<string> => {
   return days;
 };
 
-// A semester card only when the answer talks about its dates; the agent checks
-// the calendar for many date questions that have nothing to do with it.
+const SEMESTER_WORD = /семест|semest/iu;
+const WINTER_WORD = /зимск|zimsk|winter/iu;
+const SUMMER_WORD = /летн|letn|summer/iu;
+
+// The semesters a question asks about by name, as in "Кога завршува зимскиот
+// семестар?", where the answer may give a different milestone's date.
+const askedAbout = (semester: Semester, question: string): boolean => {
+  if (!SEMESTER_WORD.test(question)) {
+    return false;
+  }
+
+  const winter = WINTER_WORD.test(question);
+  const summer = SUMMER_WORD.test(question);
+
+  return winter === summer || (semester.kind === 'WINTER' ? winter : summer);
+};
+
+// A semester card only when the answer talks about its dates or the question
+// asks about it; the agent checks the calendar for many date questions that
+// have nothing to do with the semester.
 export const selectSemesters = (
   widgets: readonly Widget[],
-  answer: string,
+  { answer, question }: Pick<CardContext, 'answer' | 'question'>,
 ): Semester[] => {
   const found = new Map<string, Semester>();
   const days = answerDays(answer);
@@ -541,7 +559,7 @@ export const selectSemesters = (
         return answer.includes(isoDate) || days.has(`${day}.${month}`);
       });
 
-      if (mentioned) {
+      if (mentioned || askedAbout(semester, question)) {
         found.set(`${semester.year}-${semester.kind}`, semester);
       }
     }
