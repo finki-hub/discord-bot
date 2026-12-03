@@ -115,24 +115,26 @@ const finalizeChatAnswer = async (params: {
   });
 };
 
-const showReplyCards = (
-  answer: Message,
+const showReplyCards = async (
+  answer: Message | undefined,
   state: StreamAccumulator,
   question: string,
 ) =>
-  showCards({
-    embeds: answerCards(state.widgets ?? [], {
-      answer: state.answer,
-      now: skopjeNow(),
-      question,
-    }),
-    message: answer,
-    send: (embeds) =>
-      answer.reply({
-        allowedMentions: { parse: [], repliedUser: false },
-        embeds,
-      }),
-  });
+  answer === undefined
+    ? { answer, cards: [] }
+    : showCards({
+        embeds: answerCards(state.widgets ?? [], {
+          answer: state.answer,
+          now: skopjeNow(),
+          question,
+        }),
+        message: answer,
+        send: (embeds) =>
+          answer.reply({
+            allowedMentions: { parse: [], repliedUser: false },
+            embeds,
+          }),
+      });
 
 const handleConversationError = async (
   message: Message,
@@ -274,7 +276,7 @@ export const handleChatMessage = async (message: Message) => {
     if (hasSavableAnswer(state)) {
       // Later edits start from the message the cards went on.
       const { answer: lastAnswer, cards } = await showReplyCards(
-        messages.at(-1) ?? message,
+        messages.at(-1),
         state,
         prompt,
       );
