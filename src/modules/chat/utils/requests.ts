@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 
 import { logger } from '@/common/logger/index.js';
+import { analyticsDistinctId } from '@/common/services/analytics.js';
 import { capMap, setNewest } from '@/common/utils/maps.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 import { withTimeout } from '@/common/utils/timeout.js';
@@ -313,9 +314,15 @@ export const invalidateModelCatalog = (userId: string): void => {
   modelCatalogRequests.delete(userId);
 };
 
+// The conversation the prompt continues and the Discord user who asked it.
+type PromptSession = {
+  conversationId: string;
+  discordUserId: string;
+};
+
 export const sendPrompt = async (
   options: SendPromptOptions,
-  conversationId: string,
+  { conversationId, discordUserId }: PromptSession,
   onEvent: (event: StreamEvent) => Promise<void>,
 ) => {
   const chatbotUrl = getChatbotUrl();
@@ -330,6 +337,9 @@ export const sendPrompt = async (
     throw new Error('LLM_UNAVAILABLE');
   }
 
+  // The chat API's LLM analytics count the same user as the bot's analytics.
+  const distinctId = analyticsDistinctId(discordUserId);
+
   const result = await fetchStreamResponse(`${chatbotUrl}/chat/`, {
     body: JSON.stringify(sanitizeOptions(options)),
     headers: {
@@ -337,6 +347,7 @@ export const sendPrompt = async (
       'Content-Type': 'application/json',
       'x-api-key': apiKey,
       'X-Conversation-Id': conversationId,
+      ...(distinctId !== null && { 'X-Distinct-Id': distinctId }),
     },
     method: 'POST',
   });

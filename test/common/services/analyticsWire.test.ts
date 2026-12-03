@@ -1,6 +1,7 @@
 import type { PostHog, PostHogOptions } from 'posthog-node';
 import type * as PostHogSdk from 'posthog-node';
 
+import { ChannelType } from 'discord.js';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -78,6 +79,7 @@ const assertWire = (
   expect(blockedFetch).not.toHaveBeenCalled();
   expect(optionsUsed).toHaveLength(1);
   expect(optionsUsed[0]?.enableExceptionAutocapture).toBe(false);
+  expect(optionsUsed[0]?.disableGeoip).toBe(true);
   const events = bodies.flatMap(
     (body) =>
       (
@@ -106,6 +108,11 @@ const assertWire = (
     expect(events[0]?.properties).not.toHaveProperty('phase');
   }
   expect(events[0]?.properties).not.toHaveProperty('$process_person_profile');
+  const command =
+    (events[0]?.properties['command'] as string | undefined) ?? 'none';
+  expect(events[0]?.properties['$exception_fingerprint']).toBe(
+    `${phase ?? 'none'}:${command}:${category}`,
+  );
   expect(events[0]?.properties['$exception_list']).toStrictEqual([
     {
       mechanism: {
@@ -253,3 +260,65 @@ test.each(['uncaughtException', 'unhandledRejection'] as const)(
     );
   },
 );
+
+test('real SDK sends user events personless and without channel IDs', async () => {
+  const analytics = await import('@/common/services/analytics.js');
+  analytics.initAnalytics();
+  const chatProps = {
+    channel: { type: ChannelType.DM },
+    command: 'ask',
+    guildId: null,
+    surface: 'dm',
+  };
+  analytics.trackCommandInvoked('discord-user', chatProps);
+  analytics.trackMessageAnswered('discord-user', {
+    ...chatProps,
+    responseId: 'response-1',
+  });
+  analytics.trackInteraction('discord-user', {
+    command: 'ask',
+    durationMs: 5,
+    outcome: 'ok',
+    surface: 'dm',
+    type: 'chat',
+  });
+  analytics.trackCardDetails('discord-user', {
+    card: 'course',
+    durationMs: 5,
+    outcome: 'ok',
+    source: 'directus',
+  });
+  await analytics.shutdownAnalytics();
+
+  const events = bodies.flatMap(
+    (body) =>
+      (
+        JSON.parse(body) as {
+          batch: Array<{
+            distinct_id: string;
+            event: string;
+            options: Record<string, unknown>;
+            properties: Record<string, unknown>;
+          }>;
+        }
+      ).batch,
+  );
+  expect(events.map(({ event }) => event)).toStrictEqual([
+    'command_invoked',
+    'message_answered',
+    'interaction',
+    'card_details',
+  ]);
+  for (const event of events) {
+    expect(event).toMatchObject({
+      distinct_id: createHash('sha256')
+        .update('test-saltdiscord-user')
+        .digest('hex'),
+      options: { process_person_profile: false },
+      properties: { $geoip_disable: true },
+    });
+    expect(event.properties).not.toHaveProperty('channel_id');
+  }
+  expect(events[0]?.properties).toMatchObject({ channel_kind: 'dm' });
+  expect(events[1]?.properties).toMatchObject({ channel_kind: 'dm' });
+});

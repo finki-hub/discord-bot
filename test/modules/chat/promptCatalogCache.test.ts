@@ -1,8 +1,13 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { SendPromptOptions } from '@/modules/chat/schemas/Chat.js';
 
 import { logger } from '@/common/logger/index.js';
+import {
+  initAnalytics,
+  shutdownAnalytics,
+} from '@/common/services/analytics.js';
 import {
   getSupportedModels,
   invalidateModelCatalog,
@@ -10,6 +15,13 @@ import {
 } from '@/modules/chat/utils/requests.js';
 
 import { jsonResponse, requestUrl } from './interactionFixture.js';
+
+vi.mock('posthog-node', () => ({
+  PostHog: class {
+    capture = vi.fn<(event: unknown) => void>();
+    shutdown = vi.fn<() => Promise<void>>(async () => {});
+  },
+}));
 
 const USER_ID = '00000000-0000-4000-8000-000000000004';
 
@@ -82,7 +94,10 @@ describe('prompt catalog cache', () => {
 
     await sendPrompt(
       streamOptions,
-      '00000000-0000-4000-8000-000000000001',
+      {
+        conversationId: '00000000-0000-4000-8000-000000000001',
+        discordUserId: 'discord-user',
+      },
       async () => {},
     );
     const afterPrompt = await getSupportedModels(USER_ID);
@@ -92,9 +107,13 @@ describe('prompt catalog cache', () => {
   });
 
   test('sends the opaque session header without changing the prompt body', async () => {
+    vi.stubEnv('POSTHOG_SALT', '');
     await sendPrompt(
       streamOptions,
-      '00000000-0000-4000-8000-000000000007',
+      {
+        conversationId: '00000000-0000-4000-8000-000000000007',
+        discordUserId: 'discord-user',
+      },
       async () => {},
     );
 
@@ -107,6 +126,7 @@ describe('prompt catalog cache', () => {
       'x-api-key': 'test-api-key',
       'X-Conversation-Id': '00000000-0000-4000-8000-000000000007',
     });
+    expect(init?.headers).not.toHaveProperty('X-Distinct-Id');
     const body = init?.body;
     expect(body).toBeTypeOf('string');
     if (typeof body !== 'string') {
@@ -120,6 +140,31 @@ describe('prompt catalog cache', () => {
     });
   });
 
+  test('sends the analytics distinct ID of the Discord user', async () => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
+    vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    initAnalytics();
+    await sendPrompt(
+      streamOptions,
+      {
+        conversationId: '00000000-0000-4000-8000-000000000007',
+        discordUserId: 'discord-user',
+      },
+      async () => {},
+    );
+
+    const promptCall = vi
+      .mocked(fetch)
+      .mock.calls.find(([input]) => requestUrl(input).pathname === '/chat/');
+    const [, init] = promptCall ?? [];
+    expect(init?.headers).toMatchObject({
+      'X-Distinct-Id': createHash('sha256')
+        .update('test-saltdiscord-user')
+        .digest('hex'),
+    });
+    await shutdownAnalytics();
+  });
+
   test('refreshes the catalog after prompt stream consumption fails', async () => {
     const beforePrompt = await getSupportedModels(USER_ID);
     expect(beforePrompt?.models[0]?.availability).toBe('sponsored');
@@ -127,7 +172,10 @@ describe('prompt catalog cache', () => {
     await expect(
       sendPrompt(
         streamOptions,
-        '00000000-0000-4000-8000-000000000001',
+        {
+          conversationId: '00000000-0000-4000-8000-000000000001',
+          discordUserId: 'discord-user',
+        },
         async () => {
           throw new Error('consumer failed');
         },

@@ -139,9 +139,13 @@ test('real prompt transport sends the stable ID header and Discord context body'
     prompt: 'question',
     userId: USER_ID,
   });
-  await expect(sendPrompt(options, 'stable-id', async () => {})).resolves.toBe(
-    'response',
-  );
+  await expect(
+    sendPrompt(
+      options,
+      { conversationId: 'stable-id', discordUserId: DISCORD_ID },
+      async () => {},
+    ),
+  ).resolves.toBe('response');
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 

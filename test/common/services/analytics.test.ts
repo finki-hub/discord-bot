@@ -1,10 +1,12 @@
 import type { CaptureExceptionOptions } from 'posthog-node';
 
+import { ChannelType } from 'discord.js';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { logger } from '@/common/logger/index.js';
 import {
+  analyticsDistinctId,
   captureException,
   cardDetailsOutcome,
   initAnalytics,
@@ -85,6 +87,7 @@ describe('analytics exception capture', () => {
       distinctId: discordUserHash,
       options: { process_person_profile: false },
       properties: {
+        $exception_fingerprint: 'none:chat query command:error',
         app_revision: 'a'.repeat(40),
         command: 'chat query command',
         error_type: 'error',
@@ -114,7 +117,7 @@ describe('analytics exception capture', () => {
     };
     const chatProps = {
       ...extraProps,
-      channelId: null,
+      channel: null,
       command: 'ask',
       guildId: null,
       surface: 'dm',
@@ -142,8 +145,9 @@ describe('analytics exception capture', () => {
         {
           distinctId,
           event: 'command_invoked',
+          options: { process_person_profile: false },
           properties: {
-            channel_id: null,
+            channel_kind: 'other',
             command: 'ask',
             guild_id: null,
             service: 'discord-bot',
@@ -154,8 +158,9 @@ describe('analytics exception capture', () => {
         {
           distinctId,
           event: 'message_answered',
+          options: { process_person_profile: false },
           properties: {
-            channel_id: null,
+            channel_kind: 'other',
             command: 'ask',
             guild_id: null,
             response_id: null,
@@ -167,6 +172,7 @@ describe('analytics exception capture', () => {
         {
           distinctId,
           event: 'interaction',
+          options: { process_person_profile: false },
           properties: {
             command: 'ask',
             duration_ms: 12,
@@ -202,6 +208,7 @@ describe('analytics exception capture', () => {
         distinctId: 'discord-bot',
         options: { process_person_profile: false },
         properties: {
+          $exception_fingerprint: 'none:unknown:error',
           command: 'unknown',
           error_type: 'error',
           service: 'discord-bot',
@@ -219,17 +226,6 @@ describe('analytics exception capture', () => {
     expect(captured).not.toContain('test-salt');
   });
 
-  test('stays disabled without a key even when a revision is present', async () => {
-    await shutdownAnalytics();
-    vi.stubEnv('POSTHOG_KEY', '');
-    vi.stubGlobal('__APP_REVISION__', 'a'.repeat(40));
-    initAnalytics();
-    trackLifecycle('ready');
-    captureException(new Error('private-error-sentinel'), null);
-    expect(postHog.capture).not.toHaveBeenCalled();
-    expect(postHog.captureException).not.toHaveBeenCalled();
-  });
-
   test('keeps exception capture fail-open', () => {
     const debug = vi.spyOn(logger, 'debug');
     vi.stubGlobal('__APP_REVISION__', 'a'.repeat(40));
@@ -242,6 +238,91 @@ describe('analytics exception capture', () => {
     expect(debug).toHaveBeenCalledExactlyOnceWith(
       'Failed capturing exception in PostHog',
     );
+  });
+});
+
+describe('analytics privacy', () => {
+  beforeEach(() => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
+    vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    vi.stubGlobal('__APP_REVISION__', undefined);
+    postHog.capture.mockClear();
+    postHog.captureException.mockClear();
+    initAnalytics();
+  });
+
+  afterEach(async () => {
+    await shutdownAnalytics();
+  });
+
+  test('stays disabled without a key even when a revision is present', async () => {
+    await shutdownAnalytics();
+    vi.stubEnv('POSTHOG_KEY', '');
+    vi.stubGlobal('__APP_REVISION__', 'a'.repeat(40));
+    initAnalytics();
+    trackLifecycle('ready');
+    captureException(new Error('private-error-sentinel'), null);
+    expect(postHog.capture).not.toHaveBeenCalled();
+    expect(postHog.captureException).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [ChannelType.DM, 'guild', 'dm'],
+    [ChannelType.GroupDM, null, 'dm'],
+    [ChannelType.GuildText, 'guild', 'guild_text'],
+    [ChannelType.PublicThread, 'guild', 'thread'],
+    [ChannelType.PrivateThread, 'guild', 'thread'],
+    [ChannelType.AnnouncementThread, 'guild', 'thread'],
+    [ChannelType.GuildVoice, 'guild', 'other'],
+    [null, null, 'other'],
+    [null, 'guild', 'other'],
+  ])(
+    'sends the channel kind %s (guild %s) as %s, never the channel ID',
+    (type, guildId, kind) => {
+      trackCommandInvoked('discord-user', {
+        channel: type === null ? null : { type },
+        command: 'ask',
+        guildId,
+        surface: 'reply',
+      });
+      expect(postHog.capture).toHaveBeenCalledOnce();
+      const [event] = postHog.capture.mock.calls[0] ?? [];
+      const { properties } = event as { properties: Record<string, unknown> };
+      expect(properties['channel_kind']).toBe(kind);
+      expect(properties).not.toHaveProperty('channel_id');
+    },
+  );
+
+  test('fingerprints exceptions by phase, command and category', () => {
+    captureException(new TypeError('private-error-sentinel'), null, {
+      phase: 'event_handler',
+    });
+    captureException(new Error('private-error-sentinel'), 'discord-user', {
+      command: 'Prompt context command',
+      surface: 'reply',
+    });
+    expect(
+      postHog.captureException.mock.calls.map(
+        ([, options]) =>
+          (options.properties as Record<string, unknown> | undefined)?.[
+            '$exception_fingerprint'
+          ],
+      ),
+    ).toStrictEqual([
+      'event_handler:none:type_error',
+      'none:Prompt context command:error',
+    ]);
+  });
+
+  test('derives the distinct ID shared with the chat API only with a salt', () => {
+    expect(analyticsDistinctId('discord-user')).toBe(discordUserHash);
+    vi.stubEnv('POSTHOG_SALT', '');
+    expect(analyticsDistinctId('discord-user')).toBeNull();
+  });
+
+  test('derives no distinct ID while analytics is off', async () => {
+    await shutdownAnalytics();
+    expect(analyticsDistinctId('discord-user')).toBeNull();
   });
 });
 
@@ -311,6 +392,7 @@ describe('card details analytics', () => {
         .update('test-saltdiscord-user')
         .digest('hex'),
       event: 'card_details',
+      options: { process_person_profile: false },
       properties: {
         card: 'staff',
         duration_ms: 840,
