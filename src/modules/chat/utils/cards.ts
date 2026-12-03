@@ -256,7 +256,7 @@ export const answerCards = (
     ...selectCourses(checked, context).map(courseCard),
     ...selectPeople(checked, context).map(personCard),
     ...selectRooms(checked, context.answer).map(roomCard),
-    ...selectSemesters(checked, context.answer).map(semesterCard),
+    ...selectSemesters(checked, context).map(semesterCard),
     ...selectAnnouncements(checked, context.answer).map(announcementCard),
   ];
   const fitting: EmbedBuilder[] = [];

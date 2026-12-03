@@ -167,6 +167,37 @@ describe('answer cards', () => {
     expect(embedsOf([semester], 'Испитите се во јануари.')).toHaveLength(0);
   });
 
+  test('shows the semester a question asks about by name', () => {
+    const semesters = {
+      semesters: [
+        {
+          end: '2027-01-15',
+          kind: 'WINTER',
+          start: '2026-10-01',
+          year: '2026-2027',
+        },
+        {
+          end: '2027-06-04',
+          kind: 'SUMMER',
+          start: '2027-02-15',
+          year: '2026-2027',
+        },
+      ],
+      type: 'semester',
+    };
+    const answer = 'Наставата завршува на 12 јануари 2027.';
+    const titles = (question: string) =>
+      embedsOf([semesters], answer, question).map((card) => card.title);
+
+    expect(titles('Кога завршува зимскиот семестар?')).toStrictEqual([
+      'Зимски семестар 2026/2027',
+    ]);
+    expect(titles('Koga pocnuva letniot semestar?')).toStrictEqual([
+      'Летен семестар 2026/2027',
+    ]);
+    expect(titles('Кога е испитот по зимски предмети?')).toStrictEqual([]);
+  });
+
   test('skips malformed cards and keeps within the field limit', () => {
     const many = {
       ...course,
