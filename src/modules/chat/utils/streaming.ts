@@ -177,7 +177,7 @@ const finalizeAnswer = async ({
   const { responseId } = capture;
   if (responseId !== null) {
     trackMessageAnswered(interaction.user.id, {
-      channelId: interaction.channelId,
+      channel: interaction.channel,
       command: commandLabel,
       guildId: interaction.guild?.id ?? null,
       responseId,
@@ -240,7 +240,7 @@ export const handlePromptWithStreaming = async (
       async (emit) => {
         capture.responseId = await sendPrompt(
           options,
-          conversationId,
+          { conversationId, discordUserId: interaction.user.id },
           async (event) => {
             await forwardStreamEvent({
               emit,

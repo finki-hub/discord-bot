@@ -248,9 +248,13 @@ describe('tool call stream events', () => {
       ]),
     ]);
     const events: StreamEvent[] = [];
-    await sendPrompt(streamOptions, 'conversation-1', async (event) => {
-      events.push(event);
-    });
+    await sendPrompt(
+      streamOptions,
+      { conversationId: 'conversation-1', discordUserId: 'discord-user' },
+      async (event) => {
+        events.push(event);
+      },
+    );
 
     expect(events).toStrictEqual([
       {

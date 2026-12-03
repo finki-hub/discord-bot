@@ -50,7 +50,7 @@ const mocks = vi.hoisted(() => ({
     vi.fn<
       (
         options: SendPromptOptions,
-        conversationId: string,
+        session: { conversationId: string; discordUserId: string },
         onEvent: (event: StreamEvent) => Promise<void>,
       ) => Promise<string>
     >(),
@@ -156,16 +156,17 @@ describe('conversation session lifecycle', () => {
     await ask(driver().interaction);
     const first = mocks.sendPrompt.mock.calls[0];
     const second = mocks.sendPrompt.mock.calls[1];
-    expect(first?.[1]).toMatch(UUID_PATTERN);
-    expect(second?.[1]).toMatch(UUID_PATTERN);
-    expect(second?.[1]).not.toBe(first?.[1]);
+    expect(first?.[1].conversationId).toMatch(UUID_PATTERN);
+    expect(first?.[1].discordUserId).toBe('discord-user');
+    expect(second?.[1].conversationId).toMatch(UUID_PATTERN);
+    expect(second?.[1].conversationId).not.toBe(first?.[1].conversationId);
     expect(first?.[0].discord_context).toEqual({
       channel_id: 'ask-channel',
       guild_id: undefined,
       message_id: undefined,
     });
-    expect(getConversationId('answer-1')).toBe(first?.[1]);
-    expect(getConversationId('answer-2')).toBe(second?.[1]);
+    expect(getConversationId('answer-1')).toBe(first?.[1].conversationId);
+    expect(getConversationId('answer-2')).toBe(second?.[1].conversationId);
     expect(mocks.edit.mock.calls[0]?.[0].content).toContain(
       commandResponses.chatStorageNotice,
     );
@@ -215,7 +216,8 @@ describe('conversation session lifecycle', () => {
         followUpMessage(thread ? root : 'answer-1', 'second', thread),
       );
       const calls = mocks.sendPrompt.mock.calls;
-      expect(calls.map((call) => call[1])).toEqual([id, id]);
+      const session = { conversationId: id, discordUserId: 'discord-user' };
+      expect(calls.map((call) => call[1])).toEqual([session, session]);
       expect(calls[0]?.[0].messages).toHaveLength(2);
       expect(calls[1]?.[0].messages).toHaveLength(4);
       expect(calls[0]?.[0].discord_context).toEqual({

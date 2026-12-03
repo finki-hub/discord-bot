@@ -34,7 +34,7 @@ test('times out a response stream that stops producing data', async () => {
   try {
     const prompt = sendPrompt(
       streamOptionsFor(USER_ID),
-      'conversation-id',
+      { conversationId: 'conversation-id', discordUserId: 'discord-user' },
       async () => {},
     );
 
@@ -74,7 +74,7 @@ test('times out a stalled error response body', async () => {
   try {
     const prompt = sendPrompt(
       streamOptionsFor(USER_ID),
-      'conversation-id',
+      { conversationId: 'conversation-id', discordUserId: 'discord-user' },
       async () => {},
     );
 

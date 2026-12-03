@@ -78,7 +78,7 @@ const appendAnswerFootnote = async ({
 
 const finalizeChatAnswer = async (params: {
   askerId: string;
-  channelId: string;
+  channel: Message['channel'];
   conversationId: string;
   guildId: null | string;
   lastMessage: Message | undefined;
@@ -92,7 +92,7 @@ const finalizeChatAnswer = async (params: {
 
   if (responseId !== null) {
     trackMessageAnswered(params.askerId, {
-      channelId: params.channelId,
+      channel: params.channel,
       command: COMMAND_LABEL,
       guildId: params.guildId,
       responseId,
@@ -209,7 +209,7 @@ export const handleChatMessage = async (message: Message) => {
   rememberConversationParticipant(key, message.author.id);
 
   trackCommandInvoked(message.author.id, {
-    channelId: message.channelId,
+    channel: message.channel,
     command: COMMAND_LABEL,
     guildId: message.guild?.id ?? null,
     surface,
@@ -256,7 +256,7 @@ export const handleChatMessage = async (message: Message) => {
     const messages = await safeStreamReplyToMessage(message, async (emit) => {
       capture.responseId = await sendPrompt(
         options,
-        persistence.id,
+        { conversationId: persistence.id, discordUserId: message.author.id },
         async (event) => {
           const localizedEvent = localizeStreamEvent(event);
           const publicEvent =
@@ -297,7 +297,7 @@ export const handleChatMessage = async (message: Message) => {
 
       await finalizeChatAnswer({
         askerId: message.author.id,
-        channelId: message.channelId,
+        channel: message.channel,
         conversationId,
         guildId: message.guild?.id ?? null,
         lastMessage: messages.at(-1),

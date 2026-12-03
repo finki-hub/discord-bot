@@ -41,6 +41,7 @@ vi.mock('@/common/logger/index.js', () => ({
   },
 }));
 vi.mock('@/common/services/analytics.js', () => ({
+  analyticsDistinctId: () => null,
   captureException: vi.fn<() => void>(),
   trackCommandInvoked: vi.fn<() => void>(),
   trackMessageAnswered: vi.fn<() => void>(),

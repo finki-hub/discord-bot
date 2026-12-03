@@ -151,7 +151,10 @@ const readSseEvent = async (payload: Record<string, string>) => {
   const events: StreamEvent[] = [];
   await sendPrompt(
     streamOptions,
-    '00000000-0000-4000-8000-000000000001',
+    {
+      conversationId: '00000000-0000-4000-8000-000000000001',
+      discordUserId: 'discord-user',
+    },
     async (event) => {
       events.push(event);
     },

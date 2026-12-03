@@ -1,5 +1,6 @@
 /* eslint-disable camelcase -- PostHog event properties follow its snake_case convention */
 
+import { ChannelType } from 'discord.js';
 import { createHash } from 'node:crypto';
 import { PostHog } from 'posthog-node';
 
@@ -24,6 +25,9 @@ const getRevisionProperties = (): { app_revision?: string } =>
     : {};
 
 const FALLBACK_DISTINCT_ID = 'discord-bot';
+
+// Hashed Discord users are counted by distinct_id; they get no person profile.
+const PERSONLESS = { process_person_profile: false } as const;
 
 // posthog-node waits up to 30s by default; `docker stop` SIGKILLs after 10s.
 const SHUTDOWN_TIMEOUT_MS = 2_000;
@@ -60,6 +64,7 @@ export const initAnalytics = () => {
   }
 
   state.client = new PostHog(key, {
+    disableGeoip: true,
     enableExceptionAutocapture: false,
     host: getPostHogHost(),
   });
@@ -84,11 +89,37 @@ const hashUserId = (userId: string): string =>
     .update(getPostHogSalt() + userId)
     .digest('hex');
 
+// The distinct ID analytics uses for a Discord user, for services that report
+// the same user (the chat API's LLM analytics). Null when there is no salt.
+export const analyticsDistinctId = (userId: string): null | string =>
+  getPostHogSalt() === '' ? null : hashUserId(userId);
+
+type ChannelKind = 'dm' | 'guild_text' | 'other' | 'thread';
+
 type ChatEventProps = {
-  channelId: null | string;
+  channel: null | { readonly type: ChannelType };
   command: string;
   guildId: null | string;
   surface: string;
+};
+
+const CHANNEL_KINDS = new Map<ChannelType, ChannelKind>([
+  [ChannelType.AnnouncementThread, 'thread'],
+  [ChannelType.DM, 'dm'],
+  [ChannelType.GroupDM, 'dm'],
+  [ChannelType.GuildText, 'guild_text'],
+  [ChannelType.PrivateThread, 'thread'],
+  [ChannelType.PublicThread, 'thread'],
+]);
+
+// A DM channel ID is a stable per-user ID, so only the kind of channel is sent.
+// An uncached channel is a DM when there is no guild.
+const channelKind = ({ channel, guildId }: ChatEventProps): ChannelKind => {
+  if (channel === null) {
+    return guildId === null ? 'dm' : 'other';
+  }
+
+  return CHANNEL_KINDS.get(channel.type) ?? 'other';
 };
 
 export const trackCommandInvoked = (
@@ -104,8 +135,9 @@ export const trackCommandInvoked = (
   client.capture({
     distinctId: hashUserId(userId),
     event: 'command_invoked',
+    options: PERSONLESS,
     properties: {
-      channel_id: props.channelId,
+      channel_kind: channelKind(props),
       command: props.command,
       guild_id: props.guildId,
       service: SERVICE,
@@ -128,8 +160,9 @@ export const trackMessageAnswered = (
   client.capture({
     distinctId: hashUserId(userId),
     event: 'message_answered',
+    options: PERSONLESS,
     properties: {
-      channel_id: props.channelId,
+      channel_kind: channelKind(props),
       command: props.command,
       guild_id: props.guildId,
       response_id: props.responseId,
@@ -163,6 +196,7 @@ export const trackInteraction = (
   client.capture({
     distinctId: hashUserId(userId),
     event: 'interaction',
+    options: PERSONLESS,
     properties: {
       command: props.command,
       duration_ms: props.durationMs,
@@ -212,6 +246,7 @@ export const trackCardDetails = (
   client.capture({
     distinctId: hashUserId(userId),
     event: 'card_details',
+    options: PERSONLESS,
     properties: {
       card: props.card,
       duration_ms: props.durationMs,
@@ -242,7 +277,7 @@ export const trackLifecycle = (
   client.capture({
     distinctId: FALLBACK_DISTINCT_ID,
     event,
-    options: { process_person_profile: false },
+    options: PERSONLESS,
     properties: {
       ...(props.guildCount !== undefined && { guild_count: props.guildCount }),
       ...(props.guildId !== undefined && { guild_id: props.guildId }),
@@ -294,17 +329,23 @@ export const captureException = (
       userId === null ? FALLBACK_DISTINCT_ID : hashUserId(userId);
     const category = errorCategory(error);
     const capturedError = sanitizeExceptionForCapture(category);
+    const command =
+      props.command === undefined
+        ? undefined
+        : allowedLabel(props.command, EXCEPTION_COMMANDS);
+    const phase =
+      props.phase === undefined
+        ? undefined
+        : allowedLabel(props.phase, EXCEPTION_PHASES);
     client.captureException(capturedError, {
       distinctId,
-      options: { process_person_profile: false },
+      options: PERSONLESS,
       properties: {
-        ...(props.command !== undefined && {
-          command: allowedLabel(props.command, EXCEPTION_COMMANDS),
-        }),
+        // Group issues by where they failed, not only by the redacted message.
+        $exception_fingerprint: `${phase ?? 'none'}:${command ?? 'none'}:${category}`,
+        ...(command !== undefined && { command }),
         error_type: category,
-        ...(props.phase !== undefined && {
-          phase: allowedLabel(props.phase, EXCEPTION_PHASES),
-        }),
+        ...(phase !== undefined && { phase }),
         service: SERVICE,
         ...(props.surface !== undefined && {
           surface: allowedLabel(props.surface, EXCEPTION_SURFACES),
