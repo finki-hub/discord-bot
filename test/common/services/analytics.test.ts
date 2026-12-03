@@ -403,3 +403,59 @@ describe('card details analytics', () => {
     });
   });
 });
+
+describe('interaction events', () => {
+  beforeEach(() => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
+    vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    vi.stubGlobal('__APP_REVISION__', undefined);
+    postHog.capture.mockClear();
+    initAnalytics();
+  });
+
+  afterEach(async () => {
+    await shutdownAnalytics();
+  });
+
+  const base = {
+    command: 'faq',
+    durationMs: 3,
+    module: 'faq',
+    surface: 'guild',
+  } as const;
+
+  test('skips successful autocomplete interactions', () => {
+    trackInteraction('discord-user', {
+      ...base,
+      outcome: 'ok',
+      type: 'autocomplete',
+    });
+    expect(postHog.capture).not.toHaveBeenCalled();
+  });
+
+  test('still sends failed autocomplete interactions', () => {
+    trackInteraction('discord-user', {
+      ...base,
+      errorType: 'TimeoutError',
+      outcome: 'error',
+      type: 'autocomplete',
+    });
+    expect(postHog.capture).toHaveBeenCalledOnce();
+    expect(postHog.capture.mock.calls[0]?.[0]).toMatchObject({
+      event: 'interaction',
+      properties: {
+        error_type: 'TimeoutError',
+        outcome: 'error',
+        type: 'autocomplete',
+      },
+    });
+  });
+
+  test.each(['button', 'chat', 'context', 'modal'] as const)(
+    'still sends successful %s interactions',
+    (type) => {
+      trackInteraction('discord-user', { ...base, outcome: 'ok', type });
+      expect(postHog.capture).toHaveBeenCalledOnce();
+    },
+  );
+});
