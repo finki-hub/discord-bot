@@ -92,7 +92,7 @@ const hashUserId = (userId: string): string =>
 // The distinct ID analytics uses for a Discord user, for services that report
 // the same user (the chat API's LLM analytics). Null when there is no salt.
 export const analyticsDistinctId = (userId: string): null | string =>
-  getPostHogSalt() === '' ? null : hashUserId(userId);
+  state.client === null || getPostHogSalt() === '' ? null : hashUserId(userId);
 
 type ChannelKind = 'dm' | 'guild_text' | 'other' | 'thread';
 
@@ -113,14 +113,10 @@ const CHANNEL_KINDS = new Map<ChannelType, ChannelKind>([
 ]);
 
 // A DM channel ID is a stable per-user ID, so only the kind of channel is sent.
-// An uncached channel is a DM when there is no guild.
-const channelKind = ({ channel, guildId }: ChatEventProps): ChannelKind => {
-  if (channel === null) {
-    return guildId === null ? 'dm' : 'other';
-  }
-
-  return CHANNEL_KINDS.get(channel.type) ?? 'other';
-};
+// An uncached channel can be a DM or a channel of a user-installed app, so its
+// kind is unknown.
+const channelKind = ({ channel }: ChatEventProps): ChannelKind =>
+  channel === null ? 'other' : (CHANNEL_KINDS.get(channel.type) ?? 'other');
 
 export const trackCommandInvoked = (
   userId: string,

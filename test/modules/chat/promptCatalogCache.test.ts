@@ -5,12 +5,23 @@ import type { SendPromptOptions } from '@/modules/chat/schemas/Chat.js';
 
 import { logger } from '@/common/logger/index.js';
 import {
+  initAnalytics,
+  shutdownAnalytics,
+} from '@/common/services/analytics.js';
+import {
   getSupportedModels,
   invalidateModelCatalog,
   sendPrompt,
 } from '@/modules/chat/utils/requests.js';
 
 import { jsonResponse, requestUrl } from './interactionFixture.js';
+
+vi.mock('posthog-node', () => ({
+  PostHog: class {
+    capture = vi.fn<(event: unknown) => void>();
+    shutdown = vi.fn<() => Promise<void>>(async () => {});
+  },
+}));
 
 const USER_ID = '00000000-0000-4000-8000-000000000004';
 
@@ -130,7 +141,9 @@ describe('prompt catalog cache', () => {
   });
 
   test('sends the analytics distinct ID of the Discord user', async () => {
+    vi.stubEnv('POSTHOG_KEY', 'test-key');
     vi.stubEnv('POSTHOG_SALT', 'test-salt');
+    initAnalytics();
     await sendPrompt(
       streamOptions,
       {
@@ -149,6 +162,7 @@ describe('prompt catalog cache', () => {
         .update('test-saltdiscord-user')
         .digest('hex'),
     });
+    await shutdownAnalytics();
   });
 
   test('refreshes the catalog after prompt stream consumption fails', async () => {

@@ -147,7 +147,7 @@ describe('analytics exception capture', () => {
           event: 'command_invoked',
           options: { process_person_profile: false },
           properties: {
-            channel_kind: 'dm',
+            channel_kind: 'other',
             command: 'ask',
             guild_id: null,
             service: 'discord-bot',
@@ -160,7 +160,7 @@ describe('analytics exception capture', () => {
           event: 'message_answered',
           options: { process_person_profile: false },
           properties: {
-            channel_kind: 'dm',
+            channel_kind: 'other',
             command: 'ask',
             guild_id: null,
             response_id: null,
@@ -274,7 +274,7 @@ describe('analytics privacy', () => {
     [ChannelType.PrivateThread, 'guild', 'thread'],
     [ChannelType.AnnouncementThread, 'guild', 'thread'],
     [ChannelType.GuildVoice, 'guild', 'other'],
-    [null, null, 'dm'],
+    [null, null, 'other'],
     [null, 'guild', 'other'],
   ])(
     'sends the channel kind %s (guild %s) as %s, never the channel ID',
@@ -317,6 +317,11 @@ describe('analytics privacy', () => {
   test('derives the distinct ID shared with the chat API only with a salt', () => {
     expect(analyticsDistinctId('discord-user')).toBe(discordUserHash);
     vi.stubEnv('POSTHOG_SALT', '');
+    expect(analyticsDistinctId('discord-user')).toBeNull();
+  });
+
+  test('derives no distinct ID while analytics is off', async () => {
+    await shutdownAnalytics();
     expect(analyticsDistinctId('discord-user')).toBeNull();
   });
 });
