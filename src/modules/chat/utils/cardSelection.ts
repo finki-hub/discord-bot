@@ -107,12 +107,28 @@ const SemestersSchema = z.object({
   type: z.literal('semester'),
 });
 
+// A channel on the FINKI Hub server, as its ID.
+const DISCORD_CHANNEL_REGEX =
+  /^https:\/\/discord\.com\/channels\/810997107376914444\/(?<id>\d{17,20})$/u;
+const CHANNEL_ID = z
+  .string()
+  .transform((url) => DISCORD_CHANNEL_REGEX.exec(url)?.groups?.['id'])
+  .optional()
+  .catch(undefined);
+
+const CourseChannelsSchema = z.object({
+  chat: CHANNEL_ID,
+  materials: CHANNEL_ID,
+  role: z.string().trim().min(1),
+});
+
 const CourseSchema = z.object({
   abbreviation: TEXT,
   accreditation: TEXT,
   assistants: NAMES,
   code: TEXT,
   credits: z.number().positive().optional().catch(undefined),
+  discord: entries(CourseChannelsSchema).optional().catch(undefined),
   elective: NAMES,
   mandatory: NAMES,
   name: z.string().trim().min(1),

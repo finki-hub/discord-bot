@@ -303,3 +303,30 @@ describe('showing cards', () => {
     expect(send).toHaveBeenCalledOnce();
   });
 });
+
+describe('course channels on the card', () => {
+  test('mentions the course channels with the role that opens them', () => {
+    const [card] = embedsOf(
+      [
+        {
+          ...course,
+          discord: [
+            {
+              chat: 'https://discord.com/channels/810997107376914444/811008319862734889',
+              materials:
+                'https://discord.com/channels/810997107376914444/811362148764483594',
+              role: 'ОС',
+            },
+            { chat: 'https://discord.com/channels/1/2', role: 'Друг' },
+          ],
+        },
+      ],
+      'ОС има канал на серверот.',
+    );
+
+    expect(card?.fields).toContainEqual({
+      name: 'Канал',
+      value: '<#811008319862734889> <#811362148764483594> (Улога: ОС)',
+    });
+  });
+});

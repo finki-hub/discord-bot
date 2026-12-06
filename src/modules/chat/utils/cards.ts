@@ -7,6 +7,7 @@ import {
 import { logger } from '@/common/logger/index.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { errorCategory } from '@/common/utils/safeError.js';
+import { courseChannelText } from '@/modules/course/utils/details.js';
 import { labels } from '@/translations/labels.js';
 
 import {
@@ -146,6 +147,23 @@ const courseCard = (course: Course): EmbedBuilder => {
     course.credits === undefined ? undefined : `${course.credits} ЕКТС`,
   );
   inline(labels.accreditation, course.accreditation);
+
+  const channels = (course.discord ?? [])
+    .map(({ chat, materials, role }) =>
+      courseChannelText({
+        chat: chat ?? null,
+        materials: materials ?? null,
+        role,
+      }),
+    )
+    .filter((text) => text !== null);
+
+  if (channels.length > 0) {
+    embed.addFields({
+      name: labels.channel,
+      value: clip(channels.join('\n'), FIELD_LIMIT),
+    });
+  }
 
   if (course.prerequisites !== undefined) {
     embed.addFields({
