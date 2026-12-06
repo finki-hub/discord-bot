@@ -39,6 +39,7 @@ export const labels = {
   questions: 'Прашања',
   retired: 'Пензиониран',
   retiredPlural: 'Пензионирани',
+  role: 'Улога',
   semester: 'Семестар',
   staff: 'Кадар',
   start: 'Почеток',
