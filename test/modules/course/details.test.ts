@@ -1,10 +1,9 @@
-/* eslint-disable camelcase -- Directus field names use snake_case */
-
 import { describe, expect, test } from 'vitest';
 
 import { getCourseComponent } from '@/modules/course/components/components.js';
 import { CourseSchema } from '@/modules/course/schemas/Course.js';
 import {
+  courseChannelText,
   coursesUnlockedBy,
   type CurriculumEntry,
   namedCourses,
@@ -120,5 +119,25 @@ describe('the course card extras', () => {
 
     expect(text).not.toContain(labels.channel);
     expect(text).not.toContain(labels.prerequisiteFor);
+  });
+});
+
+describe('the channels of a course role', () => {
+  test('are mentioned by ID with the role that opens them', () => {
+    expect(
+      courseChannelText({ chat: '1', materials: '2', role: 'АПС / ПАПС' }),
+    ).toBe(`<#1> <#2> (${labels.role}: АПС / ПАПС)`);
+  });
+
+  test('skip a missing materials channel', () => {
+    expect(
+      courseChannelText({ chat: '1', materials: null, role: 'ВАВС' }),
+    ).toBe(`<#1> (${labels.role}: ВАВС)`);
+  });
+
+  test('are left out without any channel ID', () => {
+    expect(
+      courseChannelText({ chat: null, materials: null, role: 'ВАВС' }),
+    ).toBeNull();
   });
 });

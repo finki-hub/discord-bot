@@ -1,9 +1,11 @@
 /* eslint-disable camelcase -- Directus field names use snake_case */
 
+import { channelMention } from 'discord.js';
 import { z } from 'zod';
 
 import { logger } from '@/common/logger/index.js';
 import { getDirectusUrl } from '@/configuration/environment.js';
+import { labels } from '@/translations/labels.js';
 
 // What the course card shows beside courses.json, read from FINKI Hub's
 // Directus: the course's Discord channels and the courses whose
@@ -25,7 +27,13 @@ const CourseRows = z.object({
       discord_channels: z
         .array(
           z.object({
-            discord_channel: z.object({ channel: z.string() }).nullish(),
+            discord_channel: z
+              .object({
+                channel: z.string(),
+                chat_channel_id: z.string().nullish(),
+                materials_channel_id: z.string().nullish(),
+              })
+              .nullish(),
           }),
         )
         .nullish(),
@@ -46,9 +54,27 @@ const EntrySchema = z.object({
 
 const EntryRows = z.object({ data: z.array(EntrySchema) });
 
+// A course role's channels: they are visible only with the role, so the
+// card names the role beside them.
+export type CourseChannel = {
+  chat: null | string;
+  materials: null | string;
+  role: string;
+};
+
 export type CourseDetails = {
-  channels: string[];
+  channels: CourseChannel[];
   unlocks: string[];
+};
+
+export const courseChannelText = ({ chat, materials, role }: CourseChannel) => {
+  const mentions = [chat, materials]
+    .filter((id) => id !== null)
+    .map((id) => channelMention(id));
+
+  return mentions.length > 0
+    ? `${mentions.join(' ')} (${labels.role}: ${role})`
+    : null;
 };
 
 export type CurriculumEntry = z.infer<typeof EntrySchema>;
@@ -225,7 +251,12 @@ const forgetFailedEntries = (failed: Promise<CurriculumEntry[]>) => {
 
 const readCourse = async (courseName: string) => {
   const query = queryString({
-    fields: 'discord_channels.discord_channel.channel,curricula.entry.name',
+    fields: [
+      'discord_channels.discord_channel.channel',
+      'discord_channels.discord_channel.chat_channel_id',
+      'discord_channels.discord_channel.materials_channel_id',
+      'curricula.entry.name',
+    ].join(','),
     'filter[name][_eq]': courseName,
     limit: '1',
   });
@@ -250,8 +281,13 @@ export const getCourseDetails = async (
     }
 
     const channels = (course.discord_channels ?? [])
-      .map((link) => link.discord_channel?.channel)
-      .filter((channel) => channel !== undefined);
+      .map((link) => link.discord_channel)
+      .filter((channel) => channel !== null && channel !== undefined)
+      .map((channel) => ({
+        chat: channel.chat_channel_id ?? null,
+        materials: channel.materials_channel_id ?? null,
+        role: channel.channel,
+      }));
     const accreditationNames = (course.curricula ?? [])
       .map((link) => link.entry?.name)
       .filter((name) => typeof name === 'string');
