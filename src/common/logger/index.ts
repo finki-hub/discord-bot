@@ -4,6 +4,7 @@ import DailyRotateFile from 'winston-daily-rotate-file';
 import { formatLogLine } from './format.js';
 import { WebhookTransport } from './webhookTransport.js';
 
+/* eslint-disable @typescript-eslint/no-unsafe-class-instance-assignment -- false positive: winston transports are real TransportStream subclasses */
 export const logger = createLogger({
   transports: [
     new transports.Console({
@@ -50,3 +51,4 @@ export const logger = createLogger({
     new WebhookTransport(),
   ],
 });
+/* eslint-enable @typescript-eslint/no-unsafe-class-instance-assignment -- end of logger transports */
