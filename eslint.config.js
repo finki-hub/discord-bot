@@ -20,6 +20,7 @@ const config = [
   {
     files: ['test/**/*.ts'],
     rules: {
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       '@typescript-eslint/require-await': 'off',
       camelcase: 'off',
       'perfectionist/sort-object-types': 'off',
