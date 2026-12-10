@@ -269,6 +269,10 @@ export const getNthLink = async (index?: number) => {
 
   const chatbotUrl = getChatbotUrl();
 
+  if (chatbotUrl === null) {
+    return null;
+  }
+
   try {
     const result = await fetchWithTimeout(
       `${chatbotUrl}/links/nth/${index}`,

@@ -38,15 +38,18 @@ const clip = (value: string, max: number): string =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
 
 // 2026-12-03 as 3.12.2026.
-const formatDate = (isoDate: string): string => {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  return `${day}.${month}.${year}`;
-};
+const formatDate = (isoDate: string): string =>
+  isoDate.split('-').map(Number).toReversed().join('.');
 
 // "**среда 25.11.** 16:00–18:00 · ТМФ 320", as on the /staff card.
 const slotLine = ({ date, day, ends, place, starts }: ConsultationSlot) => {
-  const [, month, dayOfMonth] = date.split('-').map(Number);
-  const when = `**${day.toLocaleLowerCase('mk')} ${dayOfMonth}.${month}.**`;
+  const dayAndMonth = date
+    .split('-')
+    .slice(1)
+    .map(Number)
+    .toReversed()
+    .join('.');
+  const when = `**${day.toLocaleLowerCase('mk')} ${dayAndMonth}.**`;
   return place === undefined
     ? `${when} ${starts}–${ends}`
     : `${when} ${starts}–${ends} · ${place}`;
@@ -114,7 +117,8 @@ const personCard = ({ name, slots, staff }: Person): EmbedBuilder => {
   return embed;
 };
 
-const SEMESTER_SEASON: Record<number, string> = { 0: 'летен', 1: 'зимски' };
+const semesterSeason = (semester: number) =>
+  semester % 2 === 0 ? 'летен' : 'зимски';
 
 const courseCard = (course: Course): EmbedBuilder => {
   const title =
@@ -140,7 +144,7 @@ const courseCard = (course: Course): EmbedBuilder => {
     labels.semester,
     course.semester === undefined
       ? undefined
-      : `${course.semester} (${SEMESTER_SEASON[course.semester % 2]})`,
+      : `${course.semester} (${semesterSeason(course.semester)})`,
   );
   inline(
     labels.credits,

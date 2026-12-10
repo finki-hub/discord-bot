@@ -23,6 +23,7 @@ const config = [
       '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       '@typescript-eslint/require-await': 'off',
       camelcase: 'off',
+      complexity: 'off',
       'perfectionist/sort-object-types': 'off',
       'perfectionist/sort-objects': 'off',
       'sonarjs/no-duplicate-string': 'off',

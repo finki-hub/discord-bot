@@ -94,6 +94,7 @@ export const toConsultations = (
 
 const readSlots = async (name: string, url: string, apiKey: string) => {
   const headers = { 'X-Api-Key': apiKey };
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the consultations server only speaks SSE
   const transport = new SSEClientTransport(new URL(url), {
     eventSourceInit: {
       fetch: (input, init) =>

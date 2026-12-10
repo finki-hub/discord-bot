@@ -19,8 +19,8 @@ import { type Staff } from '../schemas/Staff.js';
 
 // One consultation as "**среда 25.11.** 16:00–18:00 · ТМФ 320".
 const consultationLine = ({ date, day, from, room, to }: Consultation) => {
-  const [dayOfMonth, month] = date.split('-', 2);
-  const when = `**${day} ${dayOfMonth}.${month}.**`;
+  const dayAndMonth = date.split('-', 2).join('.');
+  const when = `**${day} ${dayAndMonth}.**`;
 
   return room.length > 0
     ? `${when} ${from}–${to} · ${room}`

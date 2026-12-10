@@ -51,6 +51,50 @@ const drainEvents = async (
 const asString = (value: unknown, fallback = ''): string =>
   typeof value === 'string' ? value : fallback;
 
+const parsePayload = (data: string): Record<string, unknown> => {
+  try {
+    const parsed = JSON.parse(data) as unknown;
+    return typeof parsed === 'object' && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const toErrorEvent = (
+  payload: Record<string, unknown>,
+): Extract<StreamEvent, { type: 'error' }> => {
+  const event: Extract<StreamEvent, { type: 'error' }> = {
+    code: asString(payload['code'], 'error'),
+    message: asString(payload['message']),
+    type: 'error',
+  };
+  const resetsAt = asString(payload['resets_at']);
+  if (resetsAt) {
+    event.resets_at = resetsAt;
+  }
+  return event;
+};
+
+const toStatusEvent = (
+  payload: Record<string, unknown>,
+): Extract<StreamEvent, { type: 'status' }> => {
+  const event: Extract<StreamEvent, { type: 'status' }> = {
+    label: asString(payload['label']),
+    type: 'status',
+  };
+  const state = asString(payload['state']);
+  if (state) {
+    event.state = state;
+  }
+  const tool = asString(payload['tool']);
+  if (tool) {
+    event.tool = tool;
+  }
+  return event;
+};
+
 const toStreamEvent = (sse: {
   data: string;
   event?: string | undefined;
@@ -62,51 +106,17 @@ const toStreamEvent = (sse: {
     return { text: sse.data.replaceAll(String.raw`\n`, '\n'), type: 'token' };
   }
 
-  const parsePayload = (): Record<string, unknown> => {
-    try {
-      const parsed = JSON.parse(sse.data) as unknown;
-      return typeof parsed === 'object' && parsed !== null
-        ? (parsed as Record<string, unknown>)
-        : {};
-    } catch {
-      return {};
-    }
-  };
-
-  const payload = parsePayload();
+  const payload = parsePayload(sse.data);
 
   switch (name) {
     case 'done':
       return { type: 'done' };
-    case 'error': {
-      const event: Extract<StreamEvent, { type: 'error' }> = {
-        code: asString(payload['code'], 'error'),
-        message: asString(payload['message']),
-        type: 'error',
-      };
-      const resetsAt = asString(payload['resets_at']);
-      if (resetsAt) {
-        event.resets_at = resetsAt;
-      }
-      return event;
-    }
+    case 'error':
+      return toErrorEvent(payload);
     case 'reset':
       return { type: 'reset' };
-    case 'status': {
-      const event: Extract<StreamEvent, { type: 'status' }> = {
-        label: asString(payload['label']),
-        type: 'status',
-      };
-      const state = asString(payload['state']);
-      if (state) {
-        event.state = state;
-      }
-      const tool = asString(payload['tool']);
-      if (tool) {
-        event.tool = tool;
-      }
-      return event;
-    }
+    case 'status':
+      return toStatusEvent(payload);
     case 'thinking':
       return { text: asString(payload['text']), type: 'thinking' };
     case 'token':

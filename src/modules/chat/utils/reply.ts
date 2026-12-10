@@ -178,24 +178,34 @@ const handleConversationError = async (
   }
 };
 
-export const handleChatMessage = async (message: Message) => {
-  if (message.author.bot) {
-    return;
-  }
-
+// The conversation a message continues: its chat thread, or the answer it replies to.
+const resolveConversation = (message: Message) => {
   const inChatThread =
     message.channel.isThread() &&
     getConversationHistory(message.channelId) !== undefined;
   const key = inChatThread ? message.channelId : message.reference?.messageId;
   if (key === undefined) {
-    return;
+    return null;
   }
 
   const history = getConversationHistory(key);
   const conversationId = getConversationId(key);
-  if (history === undefined || conversationId === undefined) {
+  return history === undefined || conversationId === undefined
+    ? null
+    : { conversationId, history, inChatThread, key };
+};
+
+export const handleChatMessage = async (message: Message) => {
+  if (message.author.bot) {
     return;
   }
+
+  const conversation = resolveConversation(message);
+  if (conversation === null) {
+    return;
+  }
+
+  const { conversationId, history, inChatThread, key } = conversation;
 
   const prompt = message.content.trim();
   if (prompt.length === 0) {
