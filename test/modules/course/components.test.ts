@@ -13,24 +13,51 @@ const courseOf = (extra: Record<string, string>) =>
     ...extra,
   });
 
-const textOf = (course: ReturnType<typeof courseOf>) =>
-  JSON.stringify(getCourseComponent(course).toJSON());
+const textOf = (
+  course: ReturnType<typeof courseOf>,
+  extras: Parameters<typeof getCourseComponent>[1] = {},
+) => JSON.stringify(getCourseComponent(course, extras).toJSON());
 
 describe('the course card', () => {
-  test("shows a master's course as one, without the accreditation sections", () => {
-    const text = textOf(courseOf({ cycle: 'second' }));
+  test("shows a master's course's accreditations from its study programs", () => {
+    const text = textOf(courseOf({ cycle: 'second' }), {
+      accreditations: {
+        '2023': { codes: ['DS004'], credits: [6], semesters: [1, 3] },
+      },
+    });
 
-    expect(text).toContain(labels.mastersCourse);
-    expect(text).not.toContain(labels.notAvailable);
-    expect(text).not.toContain(`${labels.accreditation} 2023`);
+    expect(text).toContain(`**${labels.cycle}:** ${labels.secondCycle}`);
+    expect(text).toContain(`${labels.accreditation} 2023`);
+    expect(text).toContain(`**${labels.code}:** DS004`);
+    expect(text).toContain(`**${labels.semester}:** 1, 3`);
+    expect(text).toContain(`**${labels.credits}:** 6`);
+    expect(text).toContain(`${labels.accreditation} 2018`);
+    expect(text).toContain(labels.notAvailable);
+    expect(text).not.toContain('finki.ukim.mk/subject');
+  });
+
+  test("leaves a graduate course's accreditations out when they did not come back", () => {
+    const text = textOf(courseOf({ cycle: 'third' }));
+
+    expect(text).toContain(`**${labels.cycle}:** ${labels.thirdCycle}`);
+    expect(text).not.toContain(labels.accreditation);
   });
 
   test('shows an undergraduate course by its accreditations', () => {
     for (const extra of [{}, { cycle: 'first' }]) {
-      const text = textOf(courseOf(extra));
+      const text = textOf(
+        courseOf({
+          ...extra,
+          '2023-available': 'TRUE',
+          '2023-code': 'F23L3W055',
+          '2023-credits': '6',
+        }),
+      );
 
+      expect(text).toContain(`**${labels.cycle}:** ${labels.firstCycle}`);
       expect(text).toContain(`${labels.accreditation} 2023`);
-      expect(text).not.toContain(labels.mastersCourse);
+      expect(text).toContain(`**${labels.credits}:** 6`);
+      expect(text).toContain('finki.ukim.mk/subject/F23L3W055');
     }
   });
 
@@ -59,6 +86,7 @@ describe('the size of the course card', () => {
         [`${year}-code`, `F${year}L3W055`],
         [`${year}-level`, '3'],
         [`${year}-semester`, '5'],
+        [`${year}-credits`, '6'],
         [`${year}-prerequisite`, 'Алгоритми и податочни структури'],
       ]),
     );

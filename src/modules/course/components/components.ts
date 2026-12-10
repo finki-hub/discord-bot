@@ -13,6 +13,11 @@ import {
 } from '@/common/utils/limits.js';
 import { labels } from '@/translations/labels.js';
 
+import type {
+  ProgramAccreditation,
+  ProgramAccreditations,
+} from '../utils/details.js';
+
 import { ACCREDITATION_YEARS, type AccreditationYear } from '../constants.js';
 import { type Course } from '../schemas/Course.js';
 import {
@@ -25,6 +30,37 @@ import {
 
 // Discord allows 40 components in a message, nested ones included, so the
 // lines of a section share one text display.
+const addAccreditationSection = (
+  containerBuilder: ContainerBuilder,
+  year: AccreditationYear,
+  { lines, subjectCode }: { lines: string[]; subjectCode?: string | undefined },
+) => {
+  containerBuilder
+    .addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(
+        heading(`${labels.accreditation} ${year}`, HeadingLevel.Three),
+      ),
+    )
+    .addSeparatorComponents((separator) => separator.setDivider(false))
+    .addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(lines.join('\n')),
+    );
+
+  if (subjectCode !== undefined) {
+    containerBuilder
+      .addSeparatorComponents((separator) => separator.setDivider(false))
+      .addActionRowComponents((actionRow) =>
+        actionRow.addComponents(
+          new ButtonBuilder()
+            .setLabel(labels.accreditation)
+            .setURL(`https://finki.ukim.mk/subject/${subjectCode}`)
+            .setStyle(ButtonStyle.Link),
+        ),
+      );
+  }
+};
+
+// An undergraduate course's accreditation, from courses.json.
 const addCurriculumSection = (
   containerBuilder: ContainerBuilder,
   course: Course,
@@ -34,41 +70,41 @@ const addCurriculumSection = (
   const code = course[`${year}-code`];
   const level = course[`${year}-level`];
   const semester = course[`${year}-semester`];
+  const credits = course[`${year}-credits`];
   const prerequisite = course[`${year}-prerequisite`];
 
-  containerBuilder
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        heading(`${labels.accreditation} ${year}`, HeadingLevel.Three),
-      ),
-    )
-    .addSeparatorComponents((separator) => separator.setDivider(false))
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        [
-          `**${labels.name}:** ${name ?? '-'}`,
-          `**${labels.code}:** ${code ?? '-'}`,
-          `**${labels.level}:** ${level ?? '-'}`,
-          `**${labels.semester}:** ${semester ?? '-'}`,
-          ...(prerequisite === undefined
-            ? []
-            : [`**${labels.prerequisite}:** ${prerequisite}`]),
-        ].join('\n'),
-      ),
-    );
+  addAccreditationSection(containerBuilder, year, {
+    lines: [
+      `**${labels.name}:** ${name ?? '-'}`,
+      `**${labels.code}:** ${code ?? '-'}`,
+      `**${labels.level}:** ${level ?? '-'}`,
+      `**${labels.semester}:** ${semester ?? '-'}`,
+      ...(credits === undefined ? [] : [`**${labels.credits}:** ${credits}`]),
+      ...(prerequisite === undefined
+        ? []
+        : [`**${labels.prerequisite}:** ${prerequisite}`]),
+    ],
+    subjectCode: code,
+  });
+};
 
-  if (code !== undefined) {
-    containerBuilder
-      .addSeparatorComponents((separator) => separator.setDivider(false))
-      .addActionRowComponents((actionRow) =>
-        actionRow.addComponents(
-          new ButtonBuilder()
-            .setLabel(labels.accreditation)
-            .setURL(`https://finki.ukim.mk/subject/${code}`)
-            .setStyle(ButtonStyle.Link),
-        ),
-      );
-  }
+const listOrDash = (values: Array<number | string>) =>
+  values.length > 0 ? values.join(', ') : '-';
+
+// A master's or doctoral course's accreditation, from its study programs.
+// Its codes have no reliable subject page, so it has no link.
+const addProgramSection = (
+  containerBuilder: ContainerBuilder,
+  year: AccreditationYear,
+  { codes, credits, semesters }: ProgramAccreditation,
+) => {
+  addAccreditationSection(containerBuilder, year, {
+    lines: [
+      `**${labels.code}:** ${listOrDash(codes)}`,
+      `**${labels.semester}:** ${listOrDash(semesters)}`,
+      `**${labels.credits}:** ${listOrDash(credits)}`,
+    ],
+  });
 };
 
 const addUnavailableSection = (
@@ -87,16 +123,33 @@ const addUnavailableSection = (
     );
 };
 
+const isGraduateCourse = (course: Course) =>
+  course['cycle'] === 'second' || course['cycle'] === 'third';
+
+// An undergraduate course's accreditations come from courses.json; a
+// master's or doctoral course's from its study programs in Directus, which
+// leave the sections out when they did not come back.
 const addAccreditationSections = (
   containerBuilder: ContainerBuilder,
   course: Course,
+  programs: ProgramAccreditations | undefined,
 ) => {
+  const graduate = isGraduateCourse(course);
+
+  if (graduate && programs === undefined) {
+    return;
+  }
+
   for (const year of ACCREDITATION_YEARS) {
     containerBuilder.addSeparatorComponents((separator) =>
       separator.setSpacing(SeparatorSpacingSize.Large),
     );
 
-    if (course[`${year}-available`]) {
+    const program = programs?.[year];
+
+    if (graduate && program !== undefined) {
+      addProgramSection(containerBuilder, year, program);
+    } else if (!graduate && course[`${year}-available`]) {
       addCurriculumSection(containerBuilder, course, year);
     } else {
       addUnavailableSection(containerBuilder, year);
@@ -104,26 +157,20 @@ const addAccreditationSections = (
   }
 };
 
-const addMastersSection = (containerBuilder: ContainerBuilder) => {
-  containerBuilder
-    .addSeparatorComponents((separator) =>
-      separator.setSpacing(SeparatorSpacingSize.Large),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(heading(labels.mastersCourse, HeadingLevel.Three)),
-    )
-    .addSeparatorComponents((separator) => separator.setDivider(false))
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`> ${labels.mastersCourseNote}`),
-    );
+const CYCLE_LABELS: Record<string, string> = {
+  first: labels.firstCycle,
+  second: labels.secondCycle,
+  third: labels.thirdCycle,
 };
 
 // The most courses "Предуслов за" names before "+N".
 const UNLOCKS_SHOWN = 15;
 
 // What the card shows beside courses.json: the course's channels on this
-// server (as mentions) and the courses whose prerequisites name it.
+// server (as mentions), the courses whose prerequisites name it, and a
+// master's or doctoral course's accreditations.
 export type CourseExtras = {
+  accreditations?: ProgramAccreditations | undefined;
   channels?: string[];
   unlocks?: string[];
 };
@@ -157,21 +204,21 @@ const buildCourseCard = (
     textDisplay.setContent(heading(course.name, HeadingLevel.Two)),
   );
 
-  if (extras.channels && extras.channels.length > 0) {
-    const channels = extras.channels.join(' ');
+  // A course without a cycle is an undergraduate one.
+  const cycleKey = typeof course['cycle'] === 'string' ? course['cycle'] : '';
+  const cycle = CYCLE_LABELS[cycleKey] ?? labels.firstCycle;
+  const channels =
+    extras.channels && extras.channels.length > 0
+      ? [`**${labels.channel}:** ${extras.channels.join(' ')}`]
+      : [];
 
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`**${labels.channel}:** ${channels}`),
-    );
-  }
+  containerBuilder.addTextDisplayComponents((textDisplay) =>
+    textDisplay.setContent(
+      [`**${labels.cycle}:** ${cycle}`, ...channels].join('\n'),
+    ),
+  );
 
-  // A master's course (cycle "second") is in no undergraduate
-  // accreditation: say so instead of two unavailable sections.
-  if (course['cycle'] === 'second') {
-    addMastersSection(containerBuilder);
-  } else {
-    addAccreditationSections(containerBuilder, course);
-  }
+  addAccreditationSections(containerBuilder, course, extras.accreditations);
 
   if (extras.unlocks && extras.unlocks.length > 0) {
     const unlocks = unlocksText(extras.unlocks);

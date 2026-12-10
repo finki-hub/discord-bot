@@ -7,6 +7,7 @@ import {
   coursesUnlockedBy,
   type CurriculumEntry,
   namedCourses,
+  programAccreditations,
 } from '@/modules/course/utils/details.js';
 import { labels } from '@/translations/labels.js';
 
@@ -139,5 +140,28 @@ describe('the channels of a course role', () => {
     expect(
       courseChannelText({ chat: null, materials: null, role: 'ВАВС' }),
     ).toBeNull();
+  });
+});
+
+const programLink = (
+  accreditation: string,
+  code: string,
+  { credits = 6, semester }: { credits?: number; semester: number },
+) => ({ code, credits, program: { accreditation }, semester });
+
+describe("a course's study programs", () => {
+  test('group by accreditation, each value once and in order', () => {
+    expect(
+      programAccreditations([
+        programLink('2023', 'm23_w_015', { semester: 3 }),
+        programLink('2023', 'm23_w_015', { semester: 1 }),
+        programLink('2018', 'ИС-И-05', { semester: 1 }),
+        programLink('2018', '', { credits: 8, semester: 3 }),
+        programLink('2013', 'ИНФ-С10', { semester: 2 }),
+      ]),
+    ).toEqual({
+      '2018': { codes: ['ИС-И-05'], credits: [6, 8], semesters: [1, 3] },
+      '2023': { codes: ['m23_w_015'], credits: [6], semesters: [1, 3] },
+    });
   });
 });

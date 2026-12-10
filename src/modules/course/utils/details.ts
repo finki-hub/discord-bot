@@ -7,12 +7,31 @@ import { logger } from '@/common/logger/index.js';
 import { getDirectusUrl } from '@/configuration/environment.js';
 import { labels } from '@/translations/labels.js';
 
+import { ACCREDITATION_YEARS, type AccreditationYear } from '../constants.js';
+
 // What the course card shows beside courses.json, read from FINKI Hub's
-// Directus: the course's Discord channels and the courses whose
-// prerequisites name it. Each read is bounded; a failure leaves both out.
+// Directus: the course's Discord channels, the courses whose prerequisites
+// name it, and its place in the study programs of each accreditation. Each
+// read is bounded; a failure leaves them all out.
 
 const DETAILS_TIMEOUT_MS = 5_000;
 const ENTRIES_TTL_MS = 60 * 60 * 1_000;
+
+// A number Directus may also send as text (a decimal column); anything
+// else is left out.
+const LenientNumber = z.coerce.number().nullish().catch(null);
+
+// A program link's fields are read leniently, and a list that does not
+// parse is left out, so they never cost the card its other details.
+const ProgramLinkSchema = z.object({
+  code: z.string().nullish().catch(null),
+  credits: LenientNumber,
+  program: z
+    .object({ accreditation: z.string().nullish() })
+    .nullish()
+    .catch(null),
+  semester: LenientNumber,
+});
 
 const CourseRows = z.object({
   data: z.array(
@@ -24,6 +43,7 @@ const CourseRows = z.object({
           }),
         )
         .nullish(),
+      degree_programs: z.array(ProgramLinkSchema).nullish().catch(null),
       discord_channels: z
         .array(
           z.object({
@@ -63,8 +83,69 @@ export type CourseChannel = {
 };
 
 export type CourseDetails = {
+  accreditations: ProgramAccreditations;
   channels: CourseChannel[];
   unlocks: string[];
+};
+
+// The course in one accreditation's study programs: its codes, credits and
+// semesters across them, each once.
+export type ProgramAccreditation = {
+  codes: string[];
+  credits: number[];
+  semesters: number[];
+};
+
+export type ProgramAccreditations = Partial<
+  Record<AccreditationYear, ProgramAccreditation>
+>;
+
+type ProgramLink = z.infer<typeof ProgramLinkSchema>;
+
+const codeCollator = new Intl.Collator();
+
+const uniqueNumbers = (values: number[]) =>
+  [...new Set(values)].toSorted((left, right) => left - right);
+
+const uniqueCodes = (values: string[]) =>
+  [...new Set(values)].toSorted((left, right) =>
+    codeCollator.compare(left, right),
+  );
+
+// The course's program links grouped by accreditation, for the card's
+// accreditation sections of a master's or doctoral course.
+export const programAccreditations = (
+  links: readonly ProgramLink[],
+): ProgramAccreditations => {
+  const accreditations: ProgramAccreditations = {};
+
+  for (const year of ACCREDITATION_YEARS) {
+    const yearLinks = links.filter(
+      (link) => link.program?.accreditation === year,
+    );
+
+    if (yearLinks.length > 0) {
+      accreditations[year] = {
+        codes: uniqueCodes(
+          yearLinks
+            .map((link) => link.code?.trim() ?? '')
+            .filter((code) => code.length > 0),
+        ),
+        credits: uniqueNumbers(
+          yearLinks
+            .map((link) => link.credits)
+            .filter((credits) => typeof credits === 'number'),
+        ),
+        semesters: uniqueNumbers(
+          yearLinks
+            .map((link) => link.semester)
+            .filter((semester) => typeof semester === 'number'),
+        ),
+      };
+    }
+  }
+
+  return accreditations;
 };
 
 export const courseChannelText = ({ chat, materials, role }: CourseChannel) => {
@@ -256,6 +337,10 @@ const readCourse = async (courseName: string) => {
       'discord_channels.discord_channel.chat_channel_id',
       'discord_channels.discord_channel.materials_channel_id',
       'curricula.entry.name',
+      'degree_programs.code',
+      'degree_programs.credits',
+      'degree_programs.semester',
+      'degree_programs.program.accreditation',
     ].join(','),
     'filter[name][_eq]': courseName,
     limit: '1',
@@ -293,6 +378,7 @@ export const getCourseDetails = async (
       .filter((name) => typeof name === 'string');
 
     return {
+      accreditations: programAccreditations(course.degree_programs ?? []),
       channels,
       unlocks: coursesUnlockedBy([courseName, ...accreditationNames], entries),
     };
