@@ -33,10 +33,10 @@ export const TRANSIENT_LLM_ERRORS: ReadonlySet<string> = new Set([
   'LLM_UNAVAILABLE',
 ]);
 
+// About the asker's own key or quota, so replies in a channel do not show them.
 export const PRIVATE_STREAM_ERROR_CODES: ReadonlySet<string> = new Set([
   'credential_required',
   'free_quota_exhausted',
-  'free_tier_unavailable',
   'sponsored_request_in_progress',
 ]);
 

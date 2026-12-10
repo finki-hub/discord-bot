@@ -47,6 +47,8 @@ const errorCases = [
     code: 'free_tier_unavailable',
     expectedMessage: () => commandErrors.freeTierUnavailable,
     hasUtc: false,
+    // The same for everyone, so a reply in a channel shows it too.
+    public: true,
   },
   {
     code: 'sponsored_request_in_progress',
@@ -234,8 +236,11 @@ describe('sponsored stream errors', () => {
       ]);
       await handleChatMessage(messageDriver.message);
       const messageContent = readContent(messageDriver.state.responses[0]);
-      expect(messageContent).toBe(commandErrors.unknownChatError);
-      expect(messageContent).not.toBe(interactionContent);
+      expect(messageContent).toBe(
+        'public' in testCase
+          ? interactionContent
+          : commandErrors.unknownChatError,
+      );
       expect(messageContent).not.toContain(RAW_MESSAGE);
       expect(getConversationHistory('message-response-1')).toBeUndefined();
       expect(getConversationHistory('interaction-response-1')).toBeUndefined();
