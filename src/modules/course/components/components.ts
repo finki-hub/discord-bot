@@ -248,40 +248,45 @@ const buildCourseCard = (
     )
     .addSeparatorComponents((separator) => separator.setDivider(false));
 
-  const professorChunks = staff.active(course.professors);
-
-  containerBuilder.addTextDisplayComponents((textDisplay) =>
-    textDisplay.setContent(`**${labels.professors}**\n${professorChunks[0]}`),
+  const [firstProfessors = labels.none, ...moreProfessors] = staff.active(
+    course.professors,
   );
 
-  for (const chunk of professorChunks.slice(1)) {
+  containerBuilder.addTextDisplayComponents((textDisplay) =>
+    textDisplay.setContent(`**${labels.professors}**\n${firstProfessors}`),
+  );
+
+  for (const chunk of moreProfessors) {
     containerBuilder.addTextDisplayComponents((textDisplay) =>
       textDisplay.setContent(chunk),
     );
   }
 
-  const assistantChunks = staff.active(course.assistants);
-
-  containerBuilder.addTextDisplayComponents((textDisplay) =>
-    textDisplay.setContent(`**${labels.assistants}**\n${assistantChunks[0]}`),
+  const [firstAssistants = labels.none, ...moreAssistants] = staff.active(
+    course.assistants,
   );
 
-  for (const chunk of assistantChunks.slice(1)) {
+  containerBuilder.addTextDisplayComponents((textDisplay) =>
+    textDisplay.setContent(`**${labels.assistants}**\n${firstAssistants}`),
+  );
+
+  for (const chunk of moreAssistants) {
     containerBuilder.addTextDisplayComponents((textDisplay) =>
       textDisplay.setContent(chunk),
     );
   }
 
-  const retiredChunks = staff.retired(course.professors, course.assistants);
+  const [firstRetired, ...moreRetired] = staff.retired(
+    course.professors,
+    course.assistants,
+  );
 
-  if (retiredChunks.length > 0) {
+  if (firstRetired !== undefined) {
     containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        `**${labels.retiredPlural}**\n${retiredChunks[0]}`,
-      ),
+      textDisplay.setContent(`**${labels.retiredPlural}**\n${firstRetired}`),
     );
 
-    for (const chunk of retiredChunks.slice(1)) {
+    for (const chunk of moreRetired) {
       containerBuilder.addTextDisplayComponents((textDisplay) =>
         textDisplay.setContent(chunk),
       );

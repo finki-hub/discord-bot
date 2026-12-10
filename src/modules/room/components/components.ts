@@ -46,11 +46,11 @@ export const getRoomComponent = (information: Room) => {
       separator.setDivider(false).setSpacing(SeparatorSpacingSize.Small),
     );
 
-  if (information.description !== undefined) {
+  const { description } = information;
+
+  if (description !== undefined) {
     containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        `**${labels.description}:**\n${information.description}`,
-      ),
+      textDisplay.setContent(`**${labels.description}:**\n${description}`),
     );
   }
 
