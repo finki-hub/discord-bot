@@ -73,6 +73,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     components: [
       ...(user ? [getMentionComponent(user)] : []),
       getCourseComponent(course, {
+        accreditations: details?.accreditations,
         // The channels are the server's: a DM card leaves them out.
         channels: interaction.inGuild()
           ? (details?.channels ?? [])

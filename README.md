@@ -108,7 +108,7 @@ See [`config/bot.json.example`](./config/bot.json.example) for an example config
 
 Courses, rooms, staff, exam sessions and Anto quotes come from FINKI Hub's Directus (`DIRECTUS_URL`) on startup and every hour. Courses are read from `/catalog/courses.json`, the rest from public collections.
 
-`/course` also reads FINKI Hub's Directus (`DIRECTUS_URL`) when it answers: the course's Discord channel, shown as a mention when a text channel of that name exists on the server, and the courses whose prerequisites name it. If Directus does not answer, the card is shown without them. `/staff` lists the staff member's consultations of the coming week (day, date, time, room) from FINKI's public APIs when `PUBAPI_API_KEY` is set; otherwise, or if they do not answer, it keeps only the consultations link.
+`/course` also reads FINKI Hub's Directus (`DIRECTUS_URL`) when it answers: the course's Discord channel, shown as a mention when a text channel of that name exists on the server, the courses whose prerequisites name it, and a master's or doctoral course's 2018 and 2023 accreditations (code, semester, credits) from its study programs. If Directus does not answer, the card is shown without them. `/staff` lists the staff member's consultations of the coming week (day, date, time, room) from FINKI's public APIs when `PUBAPI_API_KEY` is set; otherwise, or if they do not answer, it keeps only the consultations link.
 
 You can manually trigger a data reload using the `/config reload` command.
 
