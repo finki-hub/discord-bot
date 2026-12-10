@@ -44,6 +44,7 @@ import { appendTimingFootnote } from './timing.js';
 
 const EPHEMERAL_ERROR_CODES = new Set([
   ...PRIVATE_STREAM_ERROR_CODES,
+  'free_tier_unavailable',
   'LLM_DISABLED',
   'LLM_NOT_READY',
   'LLM_TIMEOUT',
