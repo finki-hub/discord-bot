@@ -17,11 +17,20 @@ import { ACCREDITATION_YEARS, type AccreditationYear } from '../constants.js';
 const DETAILS_TIMEOUT_MS = 5_000;
 const ENTRIES_TTL_MS = 60 * 60 * 1_000;
 
+// A number Directus may also send as text (a decimal column); anything
+// else is left out.
+const LenientNumber = z.coerce.number().nullish().catch(null);
+
+// A program link's fields are read leniently, and a list that does not
+// parse is left out, so they never cost the card its other details.
 const ProgramLinkSchema = z.object({
-  code: z.string().nullish(),
-  credits: z.number().nullish(),
-  program: z.object({ accreditation: z.string().nullish() }).nullish(),
-  semester: z.number().nullish(),
+  code: z.string().nullish().catch(null),
+  credits: LenientNumber,
+  program: z
+    .object({ accreditation: z.string().nullish() })
+    .nullish()
+    .catch(null),
+  semester: LenientNumber,
 });
 
 const CourseRows = z.object({
@@ -34,7 +43,7 @@ const CourseRows = z.object({
           }),
         )
         .nullish(),
-      degree_programs: z.array(ProgramLinkSchema).nullish(),
+      degree_programs: z.array(ProgramLinkSchema).nullish().catch(null),
       discord_channels: z
         .array(
           z.object({
