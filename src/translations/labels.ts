@@ -34,7 +34,7 @@ export const labels = {
   noConsultations: 'Нема закажани консултации во наредната недела.',
   none: 'Нема',
   notAvailable: 'Недостапен',
-  passableUntil: 'може да се положи до',
+  passableUntil: 'може да се полага до',
   position: 'Позиција',
   prerequisite: 'Предуслов',
   prerequisiteFor: 'Предуслов за',
