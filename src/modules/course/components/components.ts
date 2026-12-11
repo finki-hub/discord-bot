@@ -60,6 +60,43 @@ const addAccreditationSection = (
   }
 };
 
+// courses.json's dates are YYYY-MM-DD; the card shows them as DD.MM.YYYY.
+const formatDate = (date: string) => date.split('-').toReversed().join('.');
+
+const skopjeDate = new Intl.DateTimeFormat('en-CA', {
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: 'Europe/Skopje',
+  year: 'numeric',
+});
+
+// Whether the course can be enrolled and passed in the accreditation:
+// between its first and last day when courses.json gives them (judged
+// today, so a card stays right between reloads), else by its flag.
+export const availabilityLine = (
+  course: Course,
+  year: AccreditationYear,
+  today: string = skopjeDate.format(Date.now()),
+) => {
+  const from = course[`${year}-available-from`];
+  const until = course[`${year}-available-until`];
+  let text: string;
+
+  if (from === undefined || until === undefined) {
+    text = course[`${year}-available`]
+      ? `:white_check_mark: ${labels.active}`
+      : `:x: ${labels.deactivated}`;
+  } else if (today < from) {
+    text = `:hourglass_flowing_sand: ${labels.activatesOn} ${formatDate(from)}`;
+  } else if (today > until) {
+    text = `:x: ${labels.deactivated}, ${labels.lastExam} ${formatDate(until)}`;
+  } else {
+    text = `:white_check_mark: ${labels.active}, ${labels.passableUntil} ${formatDate(until)}`;
+  }
+
+  return `**${labels.status}:** ${text}`;
+};
+
 // An undergraduate course's accreditation, from courses.json.
 const addCurriculumSection = (
   containerBuilder: ContainerBuilder,
@@ -75,6 +112,7 @@ const addCurriculumSection = (
 
   addAccreditationSection(containerBuilder, year, {
     lines: [
+      availabilityLine(course, year),
       `**${labels.name}:** ${name ?? '-'}`,
       `**${labels.code}:** ${code ?? '-'}`,
       `**${labels.level}:** ${level ?? '-'}`,
@@ -123,6 +161,13 @@ const addUnavailableSection = (
     );
 };
 
+// A course is in an accreditation when courses.json gives its entry there,
+// whether or not it can still be enrolled.
+const isInAccreditation = (course: Course, year: AccreditationYear) =>
+  course[`${year}-name`] !== undefined ||
+  course[`${year}-code`] !== undefined ||
+  course[`${year}-available`];
+
 const isGraduateCourse = (course: Course) =>
   course['cycle'] === 'second' || course['cycle'] === 'third';
 
@@ -149,7 +194,7 @@ const addAccreditationSections = (
 
     if (graduate && program !== undefined) {
       addProgramSection(containerBuilder, year, program);
-    } else if (!graduate && course[`${year}-available`]) {
+    } else if (!graduate && isInAccreditation(course, year)) {
       addCurriculumSection(containerBuilder, course, year);
     } else {
       addUnavailableSection(containerBuilder, year);

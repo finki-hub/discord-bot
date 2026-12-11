@@ -4,6 +4,8 @@ export type AccreditationYear = (typeof ACCREDITATION_YEARS)[number];
 
 export const ACCREDITATION_FIELDS = [
   'available',
+  'available-from',
+  'available-until',
   'code',
   'credits',
   'level',
