@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import { getCourseComponent } from '@/modules/course/components/components.js';
+import {
+  availabilityLine,
+  getCourseComponent,
+} from '@/modules/course/components/components.js';
 import { CourseSchema } from '@/modules/course/schemas/Course.js';
 import { labels } from '@/translations/labels.js';
 
@@ -61,6 +64,52 @@ describe('the course card', () => {
     }
   });
 
+  test('shows a closed accreditation entry with its details, not as missing', () => {
+    const text = textOf(
+      courseOf({
+        '2018-available-from': '2018-10-01',
+        '2018-available-until': '2026-09-30',
+        '2018-code': 'F18L1W001',
+        '2018-name': 'Data Science',
+        '2018-semester': '1',
+      }),
+    );
+
+    expect(text).toContain(`**${labels.code}:** F18L1W001`);
+    expect(text).toContain(
+      `${labels.deactivated}, ${labels.lastExam} 30.09.2026`,
+    );
+  });
+
+  test.each([
+    ['2018-09-30', `:hourglass_flowing_sand: ${labels.activatesOn} 01.10.2018`],
+    [
+      '2018-10-01',
+      `:white_check_mark: ${labels.active}, ${labels.passableUntil} 31.01.2027`,
+    ],
+    [
+      '2027-01-31',
+      `:white_check_mark: ${labels.active}, ${labels.passableUntil} 31.01.2027`,
+    ],
+    ['2027-02-01', `:x: ${labels.deactivated}, ${labels.lastExam} 31.01.2027`],
+  ])('on %s shows the accreditation as %s', (today, status) => {
+    const course = courseOf({
+      '2018-available': 'TRUE',
+      '2018-available-from': '2018-10-01',
+      '2018-available-until': '2027-01-31',
+    });
+
+    expect(availabilityLine(course, '2018', today)).toBe(
+      `**${labels.status}:** ${status}`,
+    );
+  });
+
+  test('falls back to the flag without dates', () => {
+    expect(
+      availabilityLine(courseOf({ '2023-available': 'TRUE' }), '2023'),
+    ).toBe(`**${labels.status}:** :white_check_mark: ${labels.active}`);
+  });
+
   test('shows a course without professors as having none', () => {
     const course = CourseSchema.parse({
       '2018-available': 'FALSE',
@@ -82,6 +131,8 @@ describe('the size of the course card', () => {
     const accredited = Object.fromEntries(
       ['2018', '2023'].flatMap((year) => [
         [`${year}-available`, 'TRUE'],
+        [`${year}-available-from`, '2018-10-01'],
+        [`${year}-available-until`, '2027-01-31'],
         [`${year}-name`, 'Бази на податоци'],
         [`${year}-code`, `F${year}L3W055`],
         [`${year}-level`, '3'],
