@@ -1,7 +1,6 @@
 /* eslint-disable import-x/no-unresolved -- the SDK's subpath exports resolve in TypeScript, not in the import plugin */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-// pubapi serves MCP over SSE only, so the deprecated SSE transport it is.
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 /* eslint-enable import-x/no-unresolved -- only the two SDK imports above */
 import { z } from 'zod';
 
@@ -9,8 +8,9 @@ import { logger } from '@/common/logger/index.js';
 import { getPubapiApiKey, getPubapiUrl } from '@/configuration/environment.js';
 
 // A staff member's consultations of the coming week, from FINKI's public
-// APIs (pubapi), which serve them as an MCP tool. Without a key, or when
-// pubapi does not answer, the card keeps only its link.
+// APIs (pubapi), which serve them as an MCP tool behind a personal bearer
+// token. Without a token, or when pubapi does not answer and nothing was read
+// before, the card keeps only its link.
 
 const CONSULTATIONS_TIMEOUT_MS = 8_000;
 const CONSULTATIONS_TTL_MS = 15 * 60 * 1_000;
@@ -92,18 +92,9 @@ export const toConsultations = (
   return joined;
 };
 
-const readSlots = async (name: string, url: string, apiKey: string) => {
-  const headers = { 'X-Api-Key': apiKey };
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the consultations server only speaks SSE
-  const transport = new SSEClientTransport(new URL(url), {
-    eventSourceInit: {
-      fetch: (input, init) =>
-        fetch(input, {
-          ...init,
-          headers: { ...init.headers, ...headers },
-        }),
-    },
-    requestInit: { headers },
+const readSlots = async (name: string, url: string, token: string) => {
+  const transport = new StreamableHTTPClientTransport(new URL(url), {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
   });
   const client = new Client({
     name: 'finki-hub-discord-bot',
@@ -132,8 +123,9 @@ const readSlots = async (name: string, url: string, apiKey: string) => {
 
 const cache = new Map<string, { at: number; slots: RawSlot[] }>();
 
-// The coming consultations of a staff member, or null when unknown (no key,
-// pubapi unavailable). An empty list means none are scheduled.
+// The coming consultations of a staff member, or null when unknown (no token,
+// pubapi unavailable and nothing read before). An empty list means none are
+// scheduled. When pubapi fails, the last slots read are used: past ones drop out.
 export const getConsultations = async (
   name: string,
 ): Promise<Consultation[] | null> => {
@@ -157,6 +149,6 @@ export const getConsultations = async (
     return toConsultations(slots);
   } catch (error) {
     logger.warn(`Failed reading the consultations of ${name}`, error);
-    return null;
+    return cached ? toConsultations(cached.slots) : null;
   }
 };

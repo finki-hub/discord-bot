@@ -70,8 +70,8 @@ Use `.env.sample` as a starting point for local development. The runtime also re
 | `CHATBOT_URL`      | No       | URL of the [`finki-hub/chat-bot`](https://github.com/finki-hub/chat-bot) instance                                             |
 | `API_KEY`          | No       | Chat-bot API authentication for chat and credential management requests; never a sponsored provider credential             |
 | `DIRECTUS_URL`     | No       | FINKI Hub Directus base URL for the course card's channel and "prerequisite for" lists (default `https://data.finki-hub.com`) |
-| `PUBAPI_URL`       | No       | FINKI public APIs MCP (SSE) URL for staff consultations (default `https://pubapi.finki.ukim.mk/sse`)                          |
-| `PUBAPI_API_KEY`   | No       | API key for FINKI public APIs; without it `/staff` shows only the consultations link                                          |
+| `PUBAPI_URL`       | No       | FINKI public APIs MCP URL for staff consultations (default `https://pubapi.finki.ukim.mk/mcp`)                                |
+| `PUBAPI_API_KEY`   | No       | Personal MCP token (`fmcp_...`) for FINKI public APIs; without it `/staff` shows only the consultations link                  |
 | `POSTHOG_KEY`      | No       | PostHog project key. Analytics are disabled when this is empty                                                                |
 | `POSTHOG_HOST`     | No       | PostHog ingest host. Defaults to `https://eu.i.posthog.com`                                                                   |
 | `POSTHOG_SALT`     | No       | Salt used to hash Discord user IDs. Required together with `POSTHOG_KEY` to enable analytics                                  |
