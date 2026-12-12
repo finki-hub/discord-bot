@@ -123,9 +123,15 @@ type Participant = z.infer<typeof ParticipantSchema>;
 
 const yearCollator = new Intl.Collator();
 
-export const extractParticipants = (course: Course): Participant[] =>
-  Object.entries(course)
+// The enrolment by year, newest first, without the years before the course
+// had any students.
+export const extractParticipants = (course: Course): Participant[] => {
+  const participants = Object.entries(course)
     .map((entry) => ParticipantSchema.safeParse(entry))
     .filter((result) => result.success)
     .map((result) => result.data)
     .sort((a, b) => yearCollator.compare(b.year, a.year));
+  const oldest = participants.findLastIndex(({ count }) => count > 0);
+
+  return participants.slice(0, oldest + 1);
+};
