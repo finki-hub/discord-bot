@@ -5,6 +5,7 @@ import {
   heading,
   HeadingLevel,
   SeparatorSpacingSize,
+  subtext,
 } from 'discord.js';
 
 import {
@@ -18,7 +19,11 @@ import type {
   ProgramAccreditations,
 } from '../utils/details.js';
 
-import { ACCREDITATION_YEARS, type AccreditationYear } from '../constants.js';
+import {
+  ACCREDITATION_YEARS,
+  type AccreditationYear,
+  STUDY_PROGRAMS,
+} from '../constants.js';
 import { type Course } from '../schemas/Course.js';
 import {
   extractParticipants,
@@ -52,13 +57,15 @@ const addAccreditationSection = (
       .addActionRowComponents((actionRow) =>
         actionRow.addComponents(
           new ButtonBuilder()
-            .setLabel(labels.accreditation)
+            .setLabel(labels.subjectPage)
             .setURL(`https://finki.ukim.mk/subject/${subjectCode}`)
             .setStyle(ButtonStyle.Link),
         ),
       );
   }
 };
+
+const FACT_SEPARATOR = '  •  ';
 
 // courses.json's dates are YYYY-MM-DD; the card shows them as DD.MM.YYYY.
 const formatDate = (date: string) => date.split('-').toReversed().join('.');
@@ -97,7 +104,51 @@ export const availabilityLine = (
   return `**${labels.status}:** ${text}`;
 };
 
-// An undergraduate course's accreditation, from courses.json.
+const PROGRAM_SEMESTER_REGEX = /\(сем\. (?<semester>\d+)\)/u;
+
+// The study programs where the course is mandatory and where it is
+// elective, as "**Задолжителен на:** КН, ПИТ". A program that takes the
+// course in another semester than its own says which.
+export const programLines = (course: Course, year: AccreditationYear) => {
+  const semester = course[`${year}-semester`];
+  const mandatory: string[] = [];
+  const elective: string[] = [];
+  const programs = Object.entries(STUDY_PROGRAMS[year]);
+
+  for (const [program, abbreviation] of programs) {
+    const state = course[`${year}-state-${program}`];
+
+    if (typeof state !== 'string') {
+      continue;
+    }
+
+    const programSemester =
+      PROGRAM_SEMESTER_REGEX.exec(state)?.groups?.['semester'];
+    const text =
+      programSemester === undefined || programSemester === semester
+        ? abbreviation
+        : `${abbreviation} (сем. ${programSemester})`;
+
+    if (state.startsWith('задолжителен')) {
+      mandatory.push(text);
+    } else if (state.startsWith('изборен')) {
+      elective.push(text);
+    }
+  }
+
+  return [
+    ...(mandatory.length > 0
+      ? [`**${labels.mandatoryFor}:** ${mandatory.join(', ')}`]
+      : []),
+    ...(elective.length > 0
+      ? [`**${labels.electiveFor}:** ${elective.join(', ')}`]
+      : []),
+  ];
+};
+
+// An undergraduate course's accreditation, from courses.json: its name
+// only when it differs from the card's, its short facts on one line, the
+// programs that take it, its prerequisite and last whether it is open.
 const addCurriculumSection = (
   containerBuilder: ContainerBuilder,
   course: Course,
@@ -105,22 +156,27 @@ const addCurriculumSection = (
 ) => {
   const name = course[`${year}-name`];
   const code = course[`${year}-code`];
-  const level = course[`${year}-level`];
-  const semester = course[`${year}-semester`];
-  const credits = course[`${year}-credits`];
+  const facts = [
+    [labels.code, code],
+    [labels.semester, course[`${year}-semester`]],
+    [labels.credits, course[`${year}-credits`]],
+    [labels.level, course[`${year}-level`]],
+  ]
+    .filter(([, value]) => value !== undefined)
+    .map(([label, value]) => `**${label}:** ${value}`);
   const prerequisite = course[`${year}-prerequisite`];
 
   addAccreditationSection(containerBuilder, year, {
     lines: [
-      availabilityLine(course, year),
-      `**${labels.name}:** ${name ?? '-'}`,
-      `**${labels.code}:** ${code ?? '-'}`,
-      `**${labels.level}:** ${level ?? '-'}`,
-      `**${labels.semester}:** ${semester ?? '-'}`,
-      ...(credits === undefined ? [] : [`**${labels.credits}:** ${credits}`]),
+      ...(name === undefined || name === course.name
+        ? []
+        : [`**${labels.name}:** ${name}`]),
+      ...(facts.length > 0 ? [facts.join(FACT_SEPARATOR)] : []),
+      ...programLines(course, year),
       ...(prerequisite === undefined
         ? []
         : [`**${labels.prerequisite}:** ${prerequisite}`]),
+      availabilityLine(course, year),
     ],
     subjectCode: code,
   });
@@ -138,9 +194,11 @@ const addProgramSection = (
 ) => {
   addAccreditationSection(containerBuilder, year, {
     lines: [
-      `**${labels.code}:** ${listOrDash(codes)}`,
-      `**${labels.semester}:** ${listOrDash(semesters)}`,
-      `**${labels.credits}:** ${listOrDash(credits)}`,
+      [
+        `**${labels.code}:** ${listOrDash(codes)}`,
+        `**${labels.semester}:** ${listOrDash(semesters)}`,
+        `**${labels.credits}:** ${listOrDash(credits)}`,
+      ].join(FACT_SEPARATOR),
     ],
   });
 };
@@ -245,8 +303,19 @@ const buildCourseCard = (
 ) => {
   const containerBuilder = new ContainerBuilder();
 
+  // The English name and the abbreviation, when courses.json gives them,
+  // go under the name in small text.
+  const subtitle = [course['name-en'], course['abbreviation']]
+    .filter((text) => typeof text === 'string' && text.length > 0)
+    .join(FACT_SEPARATOR);
+
   containerBuilder.addTextDisplayComponents((textDisplay) =>
-    textDisplay.setContent(heading(course.name, HeadingLevel.Two)),
+    textDisplay.setContent(
+      [
+        heading(course.name, HeadingLevel.Two),
+        ...(subtitle.length > 0 ? [subtext(subtitle)] : []),
+      ].join('\n'),
+    ),
   );
 
   // A course without a cycle is an undergraduate one.
@@ -287,9 +356,7 @@ const buildCourseCard = (
       separator.setSpacing(SeparatorSpacingSize.Large),
     )
     .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        heading(`**${labels.staff}**`, HeadingLevel.Three),
-      ),
+      textDisplay.setContent(heading(labels.staff, HeadingLevel.Three)),
     )
     .addSeparatorComponents((separator) => separator.setDivider(false));
 
@@ -359,7 +426,7 @@ const buildCourseCard = (
         participants
           .slice(i, i + 3)
           .map(({ count, year }) => `**${year}:** ${count}`)
-          .join('  •  '),
+          .join(FACT_SEPARATOR),
       );
     }
 

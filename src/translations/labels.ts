@@ -49,6 +49,7 @@ export const labels = {
   staff: 'Кадар',
   start: 'Почеток',
   status: 'Статус',
+  subjectPage: 'Предметна програма',
   summerSemester: 'Летен семестар',
   thirdCycle: 'Трет (докторски студии)',
   title: 'Звање',

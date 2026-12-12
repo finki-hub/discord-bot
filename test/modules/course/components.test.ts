@@ -3,7 +3,9 @@ import { describe, expect, test } from 'vitest';
 import {
   availabilityLine,
   getCourseComponent,
+  programLines,
 } from '@/modules/course/components/components.js';
+import { extractParticipants } from '@/modules/course/components/utils.js';
 import { CourseSchema } from '@/modules/course/schemas/Course.js';
 import { labels } from '@/translations/labels.js';
 
@@ -102,6 +104,61 @@ describe('the course card', () => {
     expect(availabilityLine(course, '2018', today)).toBe(
       `**${labels.status}:** ${status}`,
     );
+  });
+
+  test('lists the programs that take the course, with a differing semester', () => {
+    const course = courseOf({
+      '2018-semester': '1',
+      '2018-state-imb': 'нема',
+      '2018-state-kn': 'изборен',
+      '2018-state-pit': 'задолжителен (сем. 1)',
+      '2018-state-siis': 'задолжителен (сем. 2)',
+    });
+
+    expect(programLines(course, '2018')).toEqual([
+      `**${labels.mandatoryFor}:** ПИТ, СИИС (сем. 2)`,
+      `**${labels.electiveFor}:** КН`,
+    ]);
+    expect(programLines(course, '2023')).toEqual([]);
+  });
+
+  test('shows the facts on one line, a different name and the status last', () => {
+    const lines = JSON.parse(
+      textOf(
+        courseOf({
+          '2023-available': 'TRUE',
+          '2023-code': 'F23L3W055',
+          '2023-credits': '6',
+          '2023-name': 'Наука за податоци',
+          '2023-semester': '5',
+        }),
+      ),
+    ) as { components: Array<{ content?: string }> };
+    const section = lines.components
+      .map(({ content = '' }) => content)
+      .find((content) => content.includes('F23L3W055'))
+      ?.split('\n');
+
+    expect(section).toEqual([
+      `**${labels.name}:** Наука за податоци`,
+      `**${labels.code}:** F23L3W055  •  **${labels.semester}:** 5  •  **${labels.credits}:** 6`,
+      `**${labels.status}:** :white_check_mark: ${labels.active}`,
+    ]);
+  });
+
+  test('leaves out the years before the course had students', () => {
+    const course = courseOf({
+      '2010/2011': '0',
+      '2011/2012': '5',
+      '2012/2013': '0',
+      '2013/2014': '7',
+    });
+
+    expect(extractParticipants(course).map(({ year }) => year)).toEqual([
+      '2013/2014',
+      '2012/2013',
+      '2011/2012',
+    ]);
   });
 
   test('falls back to the flag without dates', () => {
