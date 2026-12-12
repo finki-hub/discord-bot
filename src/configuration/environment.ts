@@ -53,13 +53,13 @@ export const getDirectusUrl = () => {
   }
 };
 
-// FINKI's public APIs (pubapi), an MCP server over SSE, read for staff
-// consultations. Without a key the staff card shows only the link.
+// FINKI's public APIs (pubapi), an MCP server over Streamable HTTP, read for
+// staff consultations. Without a token the staff card shows only the link.
 export const getPubapiUrl = () => {
   try {
     return z.string().min(1).parse(env['PUBAPI_URL']);
   } catch {
-    return 'https://pubapi.finki.ukim.mk/sse';
+    return 'https://pubapi.finki.ukim.mk/mcp';
   }
 };
 
