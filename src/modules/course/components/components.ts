@@ -156,14 +156,20 @@ const addCurriculumSection = (
 ) => {
   const name = course[`${year}-name`];
   const code = course[`${year}-code`];
-  const facts = [
+  const entries = [
     [labels.code, code],
     [labels.semester, course[`${year}-semester`]],
     [labels.credits, course[`${year}-credits`]],
     [labels.level, course[`${year}-level`]],
-  ]
-    .filter(([, value]) => value !== undefined)
-    .map(([label, value]) => `**${label}:** ${value}`);
+  ] as const;
+  const facts: string[] = [];
+
+  for (const [label, value] of entries) {
+    if (value !== undefined) {
+      facts.push(`**${label}:** ${value}`);
+    }
+  }
+
   const prerequisite = course[`${year}-prerequisite`];
 
   addAccreditationSection(containerBuilder, year, {
