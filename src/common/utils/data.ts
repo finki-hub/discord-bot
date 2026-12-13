@@ -1,8 +1,11 @@
 import { Cron } from 'croner';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { z, type ZodType } from 'zod';
 
 import { logger } from '@/common/logger/index.js';
-import { getDirectusUrl } from '@/configuration/environment.js';
+import { getDirectusUrl, getSnapshotDir } from '@/configuration/environment.js';
 
 const DATA_FETCH_TIMEOUT_MS = 30_000;
 
@@ -32,6 +35,49 @@ type LoadJsonFromUrlOptions<T> = {
   url: string;
 };
 
+// The last good response of each URL is kept on disk, so a restart while
+// Directus is down still starts with data.
+const snapshotFile = (url: string) => {
+  const directory = getSnapshotDir();
+  return directory === null
+    ? null
+    : path.join(
+        directory,
+        `${createHash('sha256').update(url).digest('hex')}.json`,
+      );
+};
+
+const saveSnapshot = async (url: string, raw: string) => {
+  const file = snapshotFile(url);
+  if (file === null) {
+    return;
+  }
+
+  /* eslint-disable security/detect-non-literal-fs-filename -- the file name is a hash of the URL under the configured snapshot directory */
+  try {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(`${file}.tmp`, raw, 'utf8');
+    await rename(`${file}.tmp`, file);
+  } catch (error) {
+    logger.warn(`Failed saving a copy of ${url}\n${String(error)}`);
+  }
+  /* eslint-enable security/detect-non-literal-fs-filename -- only the writes above */
+};
+
+const readSnapshot = async (url: string) => {
+  const file = snapshotFile(url);
+  if (file === null) {
+    return null;
+  }
+
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the file name is a hash of the URL under the configured snapshot directory
+    return await readFile(file, 'utf8');
+  } catch {
+    return null;
+  }
+};
+
 const loadJsonFromUrl = async <T>({
   label,
   onLoaded,
@@ -39,11 +85,19 @@ const loadJsonFromUrl = async <T>({
   url,
 }: LoadJsonFromUrlOptions<T>): Promise<boolean> => {
   let raw: string;
+  let fresh = true;
   try {
     raw = await fetchJsonFromUrl(url);
   } catch (error) {
     logger.error(`Failed fetching ${label}\n${String(error)}`);
-    throw error;
+    const saved = await readSnapshot(url);
+    if (saved === null) {
+      throw error;
+    }
+
+    logger.warn(`Using the saved copy of ${label}`);
+    raw = saved;
+    fresh = false;
   }
 
   const data = parseContent(raw);
@@ -57,8 +111,12 @@ const loadJsonFromUrl = async <T>({
   }
 
   onLoaded(parsed);
-  logger.info(`${label} data reloaded`);
-  return true;
+  if (fresh) {
+    await saveSnapshot(url, raw);
+    logger.info(`${label} data reloaded`);
+  }
+
+  return fresh;
 };
 
 type LoadCatalogFileOptions<T> = {

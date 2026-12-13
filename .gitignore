@@ -193,3 +193,6 @@ sessions
 files
 config/*
 !config/bot.json.example
+
+# Saved Directus reads
+data/
