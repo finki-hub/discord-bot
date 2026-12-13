@@ -4,6 +4,8 @@
 
 import { z } from 'zod';
 
+import { meetingLink, readAt } from '@/common/utils/meetingLink.js';
+
 const WEEKDAYS = [
   'Понеделник',
   'Вторник',
@@ -52,6 +54,7 @@ const SlotSchema = z.object({
   date: DATE,
   day: z.enum(WEEKDAYS),
   ends: TIME,
+  link: z.unknown().optional().transform(meetingLink),
   place: TEXT,
   starts: TIME,
 });
@@ -60,6 +63,8 @@ const ConsultationsSchema = z.object({
   name: z.string().trim().min(1),
   slots: entries(SlotSchema),
   type: z.literal('consultations'),
+  // Set only when the consultations page was down: when the slots were read.
+  updatedAt: z.unknown().optional().transform(readAt),
 });
 
 const StaffSchema = z.object({
@@ -91,20 +96,6 @@ const RoomSchema = z.object({
 const RoomsSchema = z.object({
   rooms: entries(RoomSchema),
   type: z.literal('rooms'),
-});
-
-const SemesterSchema = z.object({
-  end: DATE,
-  enrollmentEnd: DATE.optional().catch(undefined),
-  enrollmentStart: DATE.optional().catch(undefined),
-  kind: z.enum(['SUMMER', 'WINTER']),
-  start: DATE,
-  year: z.string().trim().min(1),
-});
-
-const SemestersSchema = z.object({
-  semesters: entries(SemesterSchema),
-  type: z.literal('semester'),
 });
 
 // A channel on the FINKI Hub server, as its ID.
@@ -139,25 +130,11 @@ const CourseSchema = z.object({
   type: z.literal('course'),
 });
 
-const WeekSchema = z.object({
-  exercise: TEXT,
-  lecture: TEXT,
-  week: z.number().int().positive(),
-});
-
-const CourseTopicsSchema = z.object({
-  code: z.string(),
-  type: z.literal('courseTopics'),
-  weeks: entries(WeekSchema),
-});
-
 const WidgetSchema = z.discriminatedUnion('type', [
   AnnouncementsSchema,
   ConsultationsSchema,
   CourseSchema,
-  CourseTopicsSchema,
   RoomsSchema,
-  SemestersSchema,
   StaffSchema,
 ]);
 
@@ -165,16 +142,14 @@ export type AnnouncementCard = z.infer<
   typeof AnnouncementsSchema
 >['items'][number] & { board: string };
 export type ConsultationSlot = z.infer<typeof SlotSchema>;
-export type Course = z.infer<typeof CourseSchema> & {
-  topics?: Array<z.infer<typeof WeekSchema>>;
-};
+export type Course = z.infer<typeof CourseSchema>;
 export type Person = {
   name: string;
+  readAt?: string;
   slots: ConsultationSlot[];
   staff?: z.infer<typeof StaffSchema>;
 };
 export type Room = z.infer<typeof RoomSchema>;
-export type Semester = z.infer<typeof SemesterSchema>;
 type Widget = z.infer<typeof WidgetSchema>;
 
 // Timetables are left out: the Discord answer already lists the whole timetable.
@@ -410,7 +385,11 @@ const collectPeople = (
       (slot) => `${slot.date}T${slot.ends}` > now,
     );
     if (upcoming.length > 0) {
-      people.set(key, { ...person, slots: mergeSlots(person.slots, upcoming) });
+      people.set(key, {
+        ...person,
+        slots: mergeSlots(person.slots, upcoming),
+        ...(widget.updatedAt !== undefined && { readAt: widget.updatedAt }),
+      });
     }
   }
 
@@ -492,115 +471,21 @@ export const selectRooms = (
   return byIndex(found.values(), 3);
 };
 
-const MONTHS = [
-  'јануари',
-  'февруари',
-  'март',
-  'април',
-  'мај',
-  'јуни',
-  'јули',
-  'август',
-  'септември',
-  'октомври',
-  'ноември',
-  'декември',
-] as const;
-
-const NUMERIC_DATE = /(?<!\d)(?<day>\d{1,2})\.\s?(?<month>\d{1,2})\./gu;
-const WRITTEN_DATE =
-  /(?<!\d)(?<day>\d{1,2})\.?\s+(?<name>јануари|февруари|март|април|мај|јуни|јули|август|септември|октомври|ноември|декември)/giu;
-
-// Every day and month the answer writes as 15.1.2027, 15.01. or 15 јануари.
-const answerDays = (answer: string): Set<string> => {
-  const days = new Set<string>();
-
-  for (const { groups } of answer.matchAll(NUMERIC_DATE)) {
-    days.add(`${Number(groups?.['day'])}.${Number(groups?.['month'])}`);
-  }
-
-  for (const { groups } of answer.matchAll(WRITTEN_DATE)) {
-    const name = (groups?.['name'] ?? '').toLocaleLowerCase('mk');
-    const month = MONTHS.findIndex((candidate) => candidate === name);
-    days.add(`${Number(groups?.['day'])}.${month + 1}`);
-  }
-
-  return days;
-};
-
-const SEMESTER_WORD = /семест|semest/iu;
-const WINTER_WORD = /зимск|zimsk|winter/iu;
-const SUMMER_WORD = /летн|letn|summer/iu;
-
-// The semesters a question asks about by name, as in "Кога завршува зимскиот
-// семестар?", where the answer may give a different milestone's date.
-const askedAbout = (semester: Semester, question: string): boolean => {
-  if (!SEMESTER_WORD.test(question)) {
-    return false;
-  }
-
-  const winter = WINTER_WORD.test(question);
-  const summer = SUMMER_WORD.test(question);
-
-  return winter === summer || (semester.kind === 'WINTER' ? winter : summer);
-};
-
-// A semester card only when the answer talks about its dates or the question
-// asks about it; the agent checks the calendar for many date questions that
-// have nothing to do with the semester.
-export const selectSemesters = (
-  widgets: readonly Widget[],
-  { answer, question }: Pick<CardContext, 'answer' | 'question'>,
-): Semester[] => {
-  const found = new Map<string, Semester>();
-  const days = answerDays(answer);
-
-  for (const widget of widgets) {
-    if (widget.type !== 'semester') {
-      continue;
-    }
-
-    for (const semester of widget.semesters) {
-      const mentioned = [
-        semester.start,
-        semester.end,
-        semester.enrollmentStart,
-        semester.enrollmentEnd,
-      ].some((isoDate) => {
-        if (isoDate === undefined) {
-          return false;
-        }
-
-        const [, month = 0, day = 0] = isoDate.split('-').map(Number);
-        return answer.includes(isoDate) || days.has(`${day}.${month}`);
-      });
-
-      if (mentioned || askedAbout(semester, question)) {
-        found.set(`${semester.year}-${semester.kind}`, semester);
-      }
-    }
-  }
-
-  return found.values().toArray();
-};
-
-// The courses the answer (or, failing that, the question) names, each with its
-// weekly topics when they were looked up too.
+// The courses the answer (or, failing that, the question) names.
 export const selectCourses = (
   widgets: readonly Widget[],
   { answer, question }: Pick<CardContext, 'answer' | 'question'>,
 ): Course[] => {
-  const topics = new Map<string, Course['topics']>();
   const courses = new Map<string, Course>();
 
   for (const widget of widgets) {
-    if (widget.type === 'courseTopics') {
-      topics.set(widget.code, widget.weeks);
-    } else if (widget.type === 'course') {
-      // A later lookup of the same course has the most fields.
-      const key = widget.name.toLocaleLowerCase('mk');
-      courses.set(key, { ...courses.get(key), ...widget });
+    if (widget.type !== 'course') {
+      continue;
     }
+
+    // A later lookup of the same course has the most fields.
+    const key = widget.name.toLocaleLowerCase('mk');
+    courses.set(key, { ...courses.get(key), ...widget });
   }
 
   const found: Array<{ index: number; item: Course }> = [];
@@ -616,14 +501,8 @@ export const selectCourses = (
       answer,
       question,
     );
-    const weeks =
-      course.code === undefined ? undefined : topics.get(course.code);
-
     if (index !== -1) {
-      found.push({
-        index,
-        item: weeks === undefined ? course : { ...course, topics: weeks },
-      });
+      found.push({ index, item: course });
     }
   }
 

@@ -80,15 +80,17 @@ describe('getConsultations', () => {
       arguments: { include: ['consultations'], name: 'Ристе Стојанов' },
       name: 'get_staff',
     });
-    expect(fresh).toEqual([
-      {
-        date: '15-12-2026',
-        day: 'вторник',
-        from: '10:00',
-        room: 'ТМФ 209',
-        to: '11:00',
-      },
-    ]);
+    expect(fresh).toEqual({
+      slots: [
+        {
+          date: '15-12-2026',
+          day: 'вторник',
+          from: '10:00',
+          room: 'ТМФ 209',
+          to: '11:00',
+        },
+      ],
+    });
     expect(fallback).toEqual(fresh);
   });
 

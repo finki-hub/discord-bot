@@ -12,19 +12,33 @@ import {
   strikethrough,
 } from 'discord.js';
 
-import { type Consultation } from '@/modules/staff/utils/consultations.js';
+import {
+  type Consultation,
+  type Consultations,
+} from '@/modules/staff/utils/consultations.js';
 import { labels } from '@/translations/labels.js';
 
 import { type Staff } from '../schemas/Staff.js';
 
 // One consultation as "**среда 25.11.** 16:00–18:00 · ТМФ 320".
-const consultationLine = ({ date, day, from, room, to }: Consultation) => {
+const consultationLine = ({
+  date,
+  day,
+  from,
+  link,
+  room,
+  to,
+}: Consultation) => {
   const dayAndMonth = date.split('-', 2).join('.');
   const when = `**${day} ${dayAndMonth}.**`;
 
-  return room.length > 0
-    ? `${when} ${from}–${to} · ${room}`
-    : `${when} ${from}–${to}`;
+  return [
+    `${when} ${from}–${to}`,
+    room.length > 0 ? room : undefined,
+    link === undefined ? undefined : hyperlink(labels.onlineLink, `<${link}>`),
+  ]
+    .filter((part) => part !== undefined)
+    .join(' · ');
 };
 
 // The most consultations the card lists before "+N".
@@ -43,7 +57,7 @@ const consultationLines = (consultations: Consultation[]) => {
 // null when unknown (the card then keeps only the link).
 export const getStaffComponent = (
   information: Staff,
-  consultations: Consultation[] | null = null,
+  consultations: Consultations | null = null,
 ) => {
   const containerBuilder = new ContainerBuilder();
 
@@ -89,10 +103,14 @@ export const getStaffComponent = (
     });
 
   if (consultations !== null) {
-    const lines =
-      consultations.length > 0
-        ? consultationLines(consultations)
-        : [labels.noConsultations];
+    const lines = [
+      ...(consultations.slots.length > 0
+        ? consultationLines(consultations.slots)
+        : [labels.noConsultations]),
+      ...(consultations.readAt === undefined
+        ? []
+        : [italic(`${labels.consultationsStale} ${consultations.readAt}.`)]),
+    ];
 
     containerBuilder
       .addSeparatorComponents((separator) =>

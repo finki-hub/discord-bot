@@ -22,8 +22,6 @@ import {
   selectCourses,
   selectPeople,
   selectRooms,
-  selectSemesters,
-  type Semester,
 } from './cardSelection.js';
 
 const CARD_COLOR = 0x31_3d_9e;
@@ -32,17 +30,19 @@ const MAX_CARDS = 6;
 const MAX_CARD_CHARACTERS = 5_500;
 const FIELD_LIMIT = 1_024;
 const MAX_SLOTS = 6;
-const MAX_WEEKS = 16;
 
 const clip = (value: string, max: number): string =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
 
-// 2026-12-03 as 3.12.2026.
-const formatDate = (isoDate: string): string =>
-  isoDate.split('-').map(Number).toReversed().join('.');
-
 // "**среда 25.11.** 16:00–18:00 · ТМФ 320", as on the /staff card.
-const slotLine = ({ date, day, ends, place, starts }: ConsultationSlot) => {
+const slotLine = ({
+  date,
+  day,
+  ends,
+  link,
+  place,
+  starts,
+}: ConsultationSlot) => {
   const dayAndMonth = date
     .split('-')
     .slice(1)
@@ -50,9 +50,14 @@ const slotLine = ({ date, day, ends, place, starts }: ConsultationSlot) => {
     .toReversed()
     .join('.');
   const when = `**${day.toLocaleLowerCase('mk')} ${dayAndMonth}.**`;
-  return place === undefined
-    ? `${when} ${starts}–${ends}`
-    : `${when} ${starts}–${ends} · ${place}`;
+
+  return [
+    `${when} ${starts}–${ends}`,
+    place,
+    link === undefined ? undefined : `[${labels.onlineLink}](${link})`,
+  ]
+    .filter((part) => part !== undefined)
+    .join(' · ');
 };
 
 // Lines that fit in one field, with "(+N)" for the ones left out.
@@ -84,7 +89,7 @@ const addInline = (
   }
 };
 
-const personCard = ({ name, slots, staff }: Person): EmbedBuilder => {
+const personCard = ({ name, readAt, slots, staff }: Person): EmbedBuilder => {
   const embed = card().setTitle(clip(name, 256));
   const role = [staff?.title, staff?.position].filter(Boolean).join(' · ');
 
@@ -112,6 +117,9 @@ const personCard = ({ name, slots, staff }: Person): EmbedBuilder => {
       name: labels.consultations,
       value: fieldLines(slots.map(slotLine), MAX_SLOTS),
     });
+  }
+  if (readAt !== undefined) {
+    embed.setFooter({ text: `${labels.consultationsStale} ${readAt}.` });
   }
 
   return embed;
@@ -181,19 +189,6 @@ const courseCard = (course: Course): EmbedBuilder => {
   list(labels.professors, course.professors);
   list(labels.assistants, course.assistants);
 
-  if (course.topics !== undefined && course.topics.length > 0) {
-    embed.addFields({
-      name: labels.weeklyTopics,
-      value: fieldLines(
-        course.topics.map(
-          ({ exercise = '', lecture = exercise, week }) =>
-            `**${week}.** ${lecture}`,
-        ),
-        MAX_WEEKS,
-      ),
-    });
-  }
-
   return embed;
 };
 
@@ -217,30 +212,6 @@ const roomCard = (room: Room): EmbedBuilder => {
     room.capacity === undefined ? undefined : String(room.capacity),
   );
   inline(labels.type, room.kind);
-
-  return embed;
-};
-
-const semesterCard = (semester: Semester): EmbedBuilder => {
-  const kind =
-    semester.kind === 'WINTER' ? labels.winterSemester : labels.summerSemester;
-  const embed = card()
-    .setTitle(`${kind} ${semester.year.replace('-', '/')}`)
-    .addFields(
-      { inline: true, name: labels.start, value: formatDate(semester.start) },
-      { inline: true, name: labels.end, value: formatDate(semester.end) },
-    );
-
-  if (
-    semester.enrollmentStart !== undefined &&
-    semester.enrollmentEnd !== undefined
-  ) {
-    embed.addFields({
-      inline: true,
-      name: labels.enrollment,
-      value: `${formatDate(semester.enrollmentStart)} – ${formatDate(semester.enrollmentEnd)}`,
-    });
-  }
 
   return embed;
 };
@@ -283,7 +254,6 @@ export const answerCards = (
     ...selectCourses(checked, context).map(courseCard),
     ...selectPeople(checked, context).map(personCard),
     ...selectRooms(checked, context.answer).map(roomCard),
-    ...selectSemesters(checked, context).map(semesterCard),
     ...selectAnnouncements(checked, context.answer).map(announcementCard),
   ];
   const fitting: EmbedBuilder[] = [];
