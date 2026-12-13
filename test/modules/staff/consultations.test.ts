@@ -8,26 +8,20 @@ import { labels } from '@/translations/labels.js';
 const slot = (
   date: string,
   day: string,
-  from: string,
-  to: string,
-  room = 'ТМФ 209',
-) => ({
-  Classroom: room,
-  dateFormatted: date,
-  Day: day,
-  TimeFrom: from,
-  TimeTo: to,
-});
+  start: string,
+  end: string,
+  location = 'ТМФ 209',
+) => ({ date, day, end, location, start });
 
 describe('consultations', () => {
   test('are ordered from today on, joining back-to-back slots in one room', () => {
     const consultations = toConsultations(
       [
-        slot('23-11-2026', 'понеделник', '12:00', '13:00'),
-        slot('19-11-2026', 'четврток', '11:00', '12:00'),
-        slot('19-11-2026', 'четврток', '10:00', '11:00'),
-        slot('18-11-2026', 'среда', '12:00', '13:00'),
-        slot('23-11-2026', 'понеделник', '13:00', '14:00', 'Online'),
+        slot('2026-11-23', 'понеделник', '12:00', '13:00'),
+        slot('2026-11-19', 'четврток', '11:00', '12:00'),
+        slot('2026-11-19', 'четврток', '10:00', '11:00'),
+        slot('2026-11-18', 'среда', '12:00', '13:00'),
+        slot('2026-11-23', 'понеделник', '13:00', '14:00', 'Online'),
       ],
       '2026-11-19',
     );
@@ -41,20 +35,6 @@ describe('consultations', () => {
       '23-11-2026 12:00-13:00 ТМФ 209',
       '23-11-2026 13:00-14:00 Online',
     ]);
-  });
-
-  test('leave out a cancelled date', () => {
-    expect(
-      toConsultations(
-        [
-          {
-            ...slot('20-11-2026', 'петок', '10:00', '11:00'),
-            DeactivatedStr: ['20-11-2026'],
-          },
-        ],
-        '2026-11-19',
-      ),
-    ).toEqual([]);
   });
 });
 

@@ -214,12 +214,12 @@ export const trackInteraction = (
 
 // Whether a card's extra data came back: the course card's channel and
 // "prerequisite for" lists (Directus), the staff card's consultations
-// (pubapi). `empty` is an answer with nothing to show.
+// (FINKI Hub's MCP server). `empty` is an answer with nothing to show.
 type CardDetailsEventProps = {
   card: 'course' | 'staff';
   durationMs: number;
   outcome: 'empty' | 'ok' | 'unavailable';
-  source: 'directus' | 'pubapi';
+  source: 'directus' | 'mcp';
 };
 
 // The outcome of a card's extra data: null when it did not come back, else

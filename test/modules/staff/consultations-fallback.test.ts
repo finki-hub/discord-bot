@@ -2,13 +2,18 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
   callTool: vi.fn<() => Promise<unknown>>(),
-  headers: [] as unknown[],
+  calls: [] as unknown[],
+  urls: [] as string[],
 }));
 
 /* eslint-disable class-methods-use-this, @typescript-eslint/no-extraneous-class -- stand-ins for the SDK's classes, constructed with `new` */
 vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
   Client: class {
-    callTool = sdk.callTool;
+    callTool = async (request: unknown) => {
+      sdk.calls.push(request);
+
+      return sdk.callTool();
+    };
     close = async () => {};
     connect = async () => {};
   },
@@ -16,30 +21,35 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
 
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
   StreamableHTTPClientTransport: class {
-    constructor(_url: URL, options: { requestInit: { headers: unknown } }) {
-      sdk.headers.push(options.requestInit.headers);
+    constructor(url: URL) {
+      sdk.urls.push(url.href);
     }
   },
 }));
 /* eslint-enable class-methods-use-this, @typescript-eslint/no-extraneous-class -- end of the SDK stand-ins */
 
 vi.mock('@/configuration/environment.js', () => ({
-  getPubapiApiKey: () => 'fmcp_token',
-  getPubapiUrl: () => 'https://pubapi.example/mcp',
+  getMcpUrl: () => 'https://mcp.example/mcp',
 }));
 
 const { getConsultations } =
   await import('@/modules/staff/utils/consultations.js');
 
-const slots = [
-  {
-    Classroom: 'ТМФ 209',
-    dateFormatted: '15-12-2026',
-    Day: 'вторник',
-    TimeFrom: '10:00',
-    TimeTo: '11:00',
+const staff = {
+  consultations: {
+    slots: [
+      {
+        date: '2026-12-15',
+        day: 'вторник',
+        end: '11:00',
+        location: 'ТМФ 209',
+        start: '10:00',
+      },
+    ],
+    url: 'https://consultations.finki.ukim.mk/display/riste.stojanov',
   },
-];
+  name: 'Ристе Стојанов',
+};
 
 describe('getConsultations', () => {
   beforeEach(() => {
@@ -53,25 +63,37 @@ describe('getConsultations', () => {
     vi.useRealTimers();
   });
 
-  test('sends the bearer token and keeps the last slots when pubapi fails', async () => {
+  test('asks the MCP server and keeps the last slots when it fails', async () => {
     sdk.callTool.mockResolvedValueOnce({
-      content: [{ text: JSON.stringify(slots), type: 'text' }],
+      content: [{ text: JSON.stringify(staff), type: 'text' }],
     });
     const fresh = await getConsultations('Ристе Стојанов');
 
     vi.setSystemTime(
       Temporal.Instant.from('2026-12-14T09:00:00Z').epochMilliseconds,
     );
-    sdk.callTool.mockRejectedValueOnce(new Error('pubapi is down'));
+    sdk.callTool.mockRejectedValueOnce(new Error('MCP is down'));
     const fallback = await getConsultations('Ристе Стојанов');
 
-    expect(sdk.headers[0]).toEqual({ Authorization: 'Bearer fmcp_token' });
-    expect(fresh).toHaveLength(1);
+    expect(sdk.urls[0]).toBe('https://mcp.example/mcp');
+    expect(sdk.calls[0]).toEqual({
+      arguments: { include: ['consultations'], name: 'Ристе Стојанов' },
+      name: 'get_staff',
+    });
+    expect(fresh).toEqual([
+      {
+        date: '15-12-2026',
+        day: 'вторник',
+        from: '10:00',
+        room: 'ТМФ 209',
+        to: '11:00',
+      },
+    ]);
     expect(fallback).toEqual(fresh);
   });
 
-  test('is unknown when pubapi fails before anything was read', async () => {
-    sdk.callTool.mockRejectedValueOnce(new Error('pubapi is down'));
+  test('is unknown when the MCP server fails before anything was read', async () => {
+    sdk.callTool.mockRejectedValueOnce(new Error('MCP is down'));
 
     await expect(getConsultations('Петре Ламески')).resolves.toBeNull();
   });

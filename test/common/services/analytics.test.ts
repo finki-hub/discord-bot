@@ -384,7 +384,7 @@ describe('card details analytics', () => {
       card: 'staff',
       durationMs: 840,
       outcome: 'ok',
-      source: 'pubapi',
+      source: 'mcp',
     });
 
     expect(postHog.capture).toHaveBeenCalledWith({
@@ -398,7 +398,7 @@ describe('card details analytics', () => {
         duration_ms: 840,
         outcome: 'ok',
         service: 'discord-bot',
-        source: 'pubapi',
+        source: 'mcp',
       },
     });
   });

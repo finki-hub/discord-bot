@@ -70,8 +70,7 @@ Use `.env.sample` as a starting point for local development. The runtime also re
 | `CHATBOT_URL`      | No       | URL of the [`finki-hub/chat-bot`](https://github.com/finki-hub/chat-bot) instance                                             |
 | `API_KEY`          | No       | Chat-bot API authentication for chat and credential management requests; never a sponsored provider credential             |
 | `DIRECTUS_URL`     | No       | FINKI Hub Directus base URL for the course card's channel and "prerequisite for" lists (default `https://data.finki-hub.com`) |
-| `PUBAPI_URL`       | No       | FINKI public APIs MCP URL for staff consultations (default `https://pubapi.finki.ukim.mk/mcp`)                                |
-| `PUBAPI_API_KEY`   | No       | Personal MCP token (`fmcp_...`) for FINKI public APIs; without it `/staff` shows only the consultations link                  |
+| `MCP_URL`          | No       | FINKI Hub MCP server URL for staff consultations (default `http://local-mcp:8808/mcp`)                                        |
 | `POSTHOG_KEY`      | No       | PostHog project key. Analytics are disabled when this is empty                                                                |
 | `POSTHOG_HOST`     | No       | PostHog ingest host. Defaults to `https://eu.i.posthog.com`                                                                   |
 | `POSTHOG_SALT`     | No       | Salt used to hash Discord user IDs. Required together with `POSTHOG_KEY` to enable analytics                                  |
@@ -108,7 +107,7 @@ See [`config/bot.json.example`](./config/bot.json.example) for an example config
 
 Courses, rooms, staff, exam sessions and Anto quotes come from FINKI Hub's Directus (`DIRECTUS_URL`) on startup and every hour. Courses are read from `/catalog/courses.json`, the rest from public collections.
 
-`/course` also reads FINKI Hub's Directus (`DIRECTUS_URL`) when it answers: the course's Discord channel, shown as a mention when a text channel of that name exists on the server, the courses whose prerequisites name it, and a master's or doctoral course's 2018 and 2023 accreditations (code, semester, credits) from its study programs. If Directus does not answer, the card is shown without them. `/staff` lists the staff member's consultations of the coming week (day, date, time, room) from FINKI's public APIs when `PUBAPI_API_KEY` is set; otherwise, or if they do not answer, it keeps only the consultations link.
+`/course` also reads FINKI Hub's Directus (`DIRECTUS_URL`) when it answers: the course's Discord channel, shown as a mention when a text channel of that name exists on the server, the courses whose prerequisites name it, and a master's or doctoral course's 2018 and 2023 accreditations (code, semester, credits) from its study programs. If Directus does not answer, the card is shown without them. `/staff` lists the staff member's coming consultations (day, date, time, room) from FINKI Hub's MCP server (`MCP_URL`); if it does not answer, it keeps only the consultations link.
 
 You can manually trigger a data reload using the `/config reload` command.
 

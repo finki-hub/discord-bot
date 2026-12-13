@@ -53,21 +53,13 @@ export const getDirectusUrl = () => {
   }
 };
 
-// FINKI's public APIs (pubapi), an MCP server over Streamable HTTP, read for
-// staff consultations. Without a token the staff card shows only the link.
-export const getPubapiUrl = () => {
+// FINKI Hub's MCP server, read for staff consultations.
+export const getMcpUrl = () => {
   try {
-    return z.string().min(1).parse(env['PUBAPI_URL']);
+    return z.string().min(1).parse(env['MCP_URL']);
   } catch {
-    return 'https://pubapi.finki.ukim.mk/mcp';
-  }
-};
-
-export const getPubapiApiKey = () => {
-  try {
-    return z.string().min(1).parse(env['PUBAPI_API_KEY']);
-  } catch {
-    return null;
+    // eslint-disable-next-line sonarjs/no-clear-text-protocols -- the MCP server is reached over the private Docker network
+    return 'http://local-mcp:8808/mcp';
   }
 };
 
