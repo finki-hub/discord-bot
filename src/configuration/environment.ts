@@ -53,6 +53,12 @@ export const getDirectusUrl = () => {
   }
 };
 
+// Where the last good Directus reads are kept; empty turns the copies off.
+export const getSnapshotDir = () => {
+  const directory = env['SNAPSHOT_DIR'] ?? 'data/snapshots';
+  return directory === '' ? null : directory;
+};
+
 // FINKI Hub's MCP server, read for staff consultations.
 export const getMcpUrl = () => {
   try {
