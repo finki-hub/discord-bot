@@ -5,6 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { z } from 'zod';
 
 import { logger } from '@/common/logger/index.js';
+import { meetingLink, readAt } from '@/common/utils/meetingLink.js';
 import { getMcpUrl } from '@/configuration/environment.js';
 
 // A staff member's coming consultations, from FINKI Hub's MCP server, which
@@ -19,12 +20,20 @@ const SlotSchema = z.object({
   date: z.iso.date(),
   day: z.string().nullish(),
   end: z.string(),
+  link: z.unknown().optional().transform(meetingLink),
   location: z.string().nullish(),
   start: z.string(),
 });
 
 const StaffSchema = z.object({
-  consultations: z.object({ slots: z.array(SlotSchema).nullish() }).nullish(),
+  consultations: z
+    .object({
+      slots: z.array(SlotSchema).nullish(),
+      // Set only when the consultations page was down: when the slots were read.
+      // eslint-disable-next-line camelcase -- the MCP server's field name
+      updated_at: z.unknown().optional().transform(readAt),
+    })
+    .nullish(),
 });
 
 export type Consultation = {
@@ -32,11 +41,21 @@ export type Consultation = {
   date: string;
   day: string;
   from: string;
+  link?: string;
   room: string;
   to: string;
 };
 
-type RawSlot = z.infer<typeof SlotSchema>;
+// The coming consultations, and when they were read if the consultations page
+// was down.
+export type Consultations = {
+  readAt?: string;
+  slots: Consultation[];
+};
+
+type RawSlot = Omit<z.infer<typeof SlotSchema>, 'link'> & {
+  link?: string | undefined;
+};
 
 // Today in Skopje as YYYY-MM-DD.
 const todayInSkopje = () =>
@@ -64,6 +83,7 @@ export const toConsultations = (
       date: slot.date.split('-').toReversed().join('-'),
       day: slot.day ?? '',
       from: slot.start,
+      ...(slot.link !== undefined && { link: slot.link }),
       room: slot.location ?? '',
       to: slot.end,
     }));
@@ -76,6 +96,7 @@ export const toConsultations = (
     if (
       previous?.date === slot.date &&
       previous.room === slot.room &&
+      previous.link === slot.link &&
       previous.to === slot.from
     ) {
       joined[joined.length - 1] = { ...previous, to: slot.to };
@@ -108,13 +129,24 @@ const readSlots = async (name: string, url: string) => {
       .parse(result.content);
     const text = content.find((part) => part.type === 'text')?.text ?? '{}';
 
-    return StaffSchema.parse(JSON.parse(text)).consultations?.slots ?? null;
+    const consultations = StaffSchema.parse(JSON.parse(text)).consultations;
+
+    return consultations?.slots === undefined || consultations.slots === null
+      ? null
+      : { readAt: consultations.updated_at, slots: consultations.slots };
   } finally {
     await client.close();
   }
 };
 
-const cache = new Map<string, { at: number; slots: RawSlot[] }>();
+type Read = { readAt: string | undefined; slots: RawSlot[] };
+
+const cache = new Map<string, Read & { at: number }>();
+
+const toResult = ({ readAt: at, slots }: Read): Consultations => ({
+  ...(at !== undefined && { readAt: at }),
+  slots: toConsultations(slots),
+});
 
 // The coming consultations of a staff member, or null when unknown (the MCP
 // server or the consultations page unavailable and nothing read before). An
@@ -122,25 +154,25 @@ const cache = new Map<string, { at: number; slots: RawSlot[] }>();
 // are used: past ones drop out.
 export const getConsultations = async (
   name: string,
-): Promise<Consultation[] | null> => {
+): Promise<Consultations | null> => {
   const cached = cache.get(name);
 
   if (cached && Date.now() - cached.at < CONSULTATIONS_TTL_MS) {
-    return toConsultations(cached.slots);
+    return toResult(cached);
   }
 
   try {
-    const slots = await readSlots(name, getMcpUrl());
+    const read = await readSlots(name, getMcpUrl());
 
-    if (slots === null) {
-      return cached ? toConsultations(cached.slots) : null;
+    if (read === null) {
+      return cached ? toResult(cached) : null;
     }
 
-    cache.set(name, { at: Date.now(), slots });
+    cache.set(name, { ...read, at: Date.now() });
 
-    return toConsultations(slots);
+    return toResult(read);
   } catch (error) {
     logger.warn(`Failed reading the consultations of ${name}`, error);
-    return cached ? toConsultations(cached.slots) : null;
+    return cached ? toResult(cached) : null;
   }
 };

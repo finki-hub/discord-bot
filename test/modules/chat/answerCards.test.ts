@@ -75,6 +75,36 @@ describe('answer cards', () => {
     ]);
   });
 
+  test('links online consultations and says when stale slots were read', () => {
+    const [card] = embedsOf(
+      [
+        {
+          ...consultations,
+          slots: [
+            {
+              ...consultations.slots[1],
+              link: 'https://teams.microsoft.com/l/a',
+            },
+            {
+              date: '2026-12-04',
+              day: 'Петок',
+              ends: '14:00',
+              link: 'https://evil.example/a',
+              starts: '12:00',
+            },
+          ],
+          updatedAt: '2026-12-01T21:40+01:00',
+        },
+      ],
+      'Консултациите на проф. Јоксимоски се во четврток.',
+    );
+
+    expect(card?.fields?.[0]?.value).toBe(
+      '**четврток 3.12.** 12:00–14:00 · Б2.2 · [Онлајн линк](https://teams.microsoft.com/l/a)\n**петок 4.12.** 12:00–14:00',
+    );
+    expect(card?.footer?.text).toContain('1.12. во 21:40');
+  });
+
   test('finds a person from the question or a Latin spelling', () => {
     expect(
       embedsOf([staff], 'Кабинетот е 225.', 'Каде е кабинетот на Јоксимоски?'),
@@ -95,28 +125,6 @@ describe('answer cards', () => {
       { inline: true, name: 'Кредити', value: '6 ЕКТС' },
     ]);
     expect(embedsOf([course], 'Види ос.')).toHaveLength(0);
-  });
-
-  test('adds the weekly topics to the course they belong to', () => {
-    const [card] = embedsOf(
-      [
-        course,
-        {
-          code: 'F23L2S017',
-          type: 'courseTopics',
-          weeks: [
-            { lecture: 'Вовед. Процеси', week: 1 },
-            { exercise: 'UNIX команди', week: 2 },
-          ],
-        },
-      ],
-      'Оперативни системи ги учи процесите.',
-    );
-
-    expect(card?.fields?.at(-1)).toStrictEqual({
-      name: 'Теми по недели',
-      value: '**1.** Вовед. Процеси\n**2.** UNIX команди',
-    });
   });
 
   test('shows only the announcements the answer links or names', () => {
@@ -150,56 +158,6 @@ describe('answer cards', () => {
     expect(cards.map((card) => card.title)).toStrictEqual([
       'Распоред за испити',
     ]);
-  });
-
-  test('shows a semester only when the answer gives one of its dates', () => {
-    const semester = {
-      semesters: [
-        {
-          end: '2027-01-15',
-          kind: 'WINTER',
-          start: '2026-09-21',
-          year: '2026-2027',
-        },
-      ],
-      type: 'semester',
-    };
-
-    expect(
-      embedsOf([semester], 'Семестарот завршува на 15 јануари.')[0]?.title,
-    ).toBe('Зимски семестар 2026/2027');
-    expect(embedsOf([semester], 'Испитите се во јануари.')).toHaveLength(0);
-  });
-
-  test('shows the semester a question asks about by name', () => {
-    const semesters = {
-      semesters: [
-        {
-          end: '2027-01-15',
-          kind: 'WINTER',
-          start: '2026-10-01',
-          year: '2026-2027',
-        },
-        {
-          end: '2027-06-04',
-          kind: 'SUMMER',
-          start: '2027-02-15',
-          year: '2026-2027',
-        },
-      ],
-      type: 'semester',
-    };
-    const answer = 'Наставата завршува на 12 јануари 2027.';
-    const titles = (question: string) =>
-      embedsOf([semesters], answer, question).map((card) => card.title);
-
-    expect(titles('Кога завршува зимскиот семестар?')).toStrictEqual([
-      'Зимски семестар 2026/2027',
-    ]);
-    expect(titles('Koga pocnuva letniot semestar?')).toStrictEqual([
-      'Летен семестар 2026/2027',
-    ]);
-    expect(titles('Кога е испитот по зимски предмети?')).toStrictEqual([]);
   });
 
   test('skips malformed cards and keeps within the field limit', () => {

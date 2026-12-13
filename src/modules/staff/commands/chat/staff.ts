@@ -53,7 +53,9 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   trackCardDetails(interaction.user.id, {
     card: 'staff',
     durationMs: Date.now() - startedAt,
-    outcome: cardDetailsOutcome(consultations && consultations.length > 0),
+    outcome: cardDetailsOutcome(
+      consultations && consultations.slots.length > 0,
+    ),
     source: 'mcp',
   });
 

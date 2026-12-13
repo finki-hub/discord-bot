@@ -51,22 +51,45 @@ describe('the staff card consultations', () => {
     JSON.stringify(getStaffComponent(staff, consultations).toJSON());
 
   test('list each coming consultation', () => {
-    const text = textOf([
-      {
-        date: '19-11-2026',
-        day: 'четврток',
-        from: '10:00',
-        room: 'ТМФ 209',
-        to: '12:00',
-      },
-    ]);
+    const text = textOf({
+      slots: [
+        {
+          date: '19-11-2026',
+          day: 'четврток',
+          from: '10:00',
+          room: 'ТМФ 209',
+          to: '12:00',
+        },
+      ],
+    });
 
     expect(text).toContain(labels.consultations);
     expect(text).toContain('**четврток 19.11.** 10:00–12:00 · ТМФ 209');
   });
 
+  test('link an online consultation and say when stale slots were read', () => {
+    const text = textOf({
+      readAt: '12.12. во 21:40',
+      slots: [
+        {
+          date: '19-11-2026',
+          day: 'четврток',
+          from: '10:00',
+          link: 'https://teams.microsoft.com/l/a',
+          room: 'Online',
+          to: '12:00',
+        },
+      ],
+    });
+
+    expect(text).toContain(
+      `Online · [${labels.onlineLink}](<https://teams.microsoft.com/l/a>)`,
+    );
+    expect(text).toContain('12.12. во 21:40');
+  });
+
   test('say when none are scheduled, and leave the section out when unknown', () => {
-    expect(textOf([])).toContain(labels.noConsultations);
+    expect(textOf({ slots: [] })).toContain(labels.noConsultations);
     expect(textOf(null)).not.toContain(labels.noConsultations);
   });
 });

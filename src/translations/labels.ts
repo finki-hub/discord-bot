@@ -11,6 +11,8 @@ export const labels = {
   code: 'Код',
   commands: 'Команди',
   consultations: 'Консултации',
+  consultationsStale:
+    'Страницата за консултации не е достапна. Термините се прочитани на',
   courses: 'Предмети',
   credits: 'Кредити',
   cycle: 'Циклус',
@@ -18,9 +20,7 @@ export const labels = {
   description: 'Опис',
   electiveFor: 'Изборен на',
   email: 'Електронска пошта',
-  end: 'Крај',
   enrolledStudents: 'Запишани студенти',
-  enrollment: 'Запишување',
   firstCycle: 'Прв (додипломски студии)',
   floor: 'Кат',
   groundFloor: 'Приземје',
@@ -34,6 +34,7 @@ export const labels = {
   noConsultations: 'Нема закажани консултации во наредната недела.',
   none: 'Нема',
   notAvailable: 'Недостапен',
+  onlineLink: 'Онлајн линк',
   passableUntil: 'може да се полага до',
   position: 'Позиција',
   prerequisite: 'Предуслов',
@@ -47,16 +48,12 @@ export const labels = {
   secondCycle: 'Втор (магистерски студии)',
   semester: 'Семестар',
   staff: 'Кадар',
-  start: 'Почеток',
   status: 'Статус',
   subjectPage: 'Предметна програма',
-  summerSemester: 'Летен семестар',
   thirdCycle: 'Трет (докторски студии)',
   title: 'Звање',
   type: 'Тип',
   unknown: '?',
-  weeklyTopics: 'Теми по недели',
-  winterSemester: 'Зимски семестар',
 };
 
 export const toolStatusLabels = new Map<string, string>([

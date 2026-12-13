@@ -123,13 +123,12 @@ describe('the staff card', () => {
       room: 'ТМФ 320',
       to: '18:00',
     };
-    const card = getStaffComponent(
-      information,
-      Array.from({ length: 500 }, (_, index) => ({
+    const card = getStaffComponent(information, {
+      slots: Array.from({ length: 500 }, (_, index) => ({
         ...consultation,
         from: `${index}`,
       })),
-    ).toJSON();
+    }).toJSON();
 
     expect(componentTextLength(card)).toBeLessThan(MAX_COMPONENT_TEXT_LENGTH);
     expect(JSON.stringify(card)).toContain('(+480)');
