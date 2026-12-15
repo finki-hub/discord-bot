@@ -16,7 +16,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-config-imperium": "^5.2.0",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "tsc-alias": "^1.9.12",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
