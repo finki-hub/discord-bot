@@ -57,10 +57,15 @@ describe('getConsultations', () => {
     vi.setSystemTime(
       Temporal.Instant.from('2026-12-14T08:00:00Z').epochMilliseconds,
     );
+    // Fake timers leave Temporal on the real clock, so pin today too.
+    vi.spyOn(Temporal.Now, 'plainDateISO').mockReturnValue(
+      Temporal.PlainDate.from('2026-12-14'),
+    );
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   test('asks the MCP server and keeps the last slots when it fails', async () => {
