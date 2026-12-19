@@ -15,7 +15,7 @@ export const DEFAULT_CONFIGURATION = {
   },
   models: {
     embeddings: 'BAAI/bge-m3',
-    inference: 'claude-sonnet-5',
+    inference: 'gpt-6-luna',
   },
   roles: undefined,
   ticketing: {
