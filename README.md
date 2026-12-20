@@ -105,7 +105,7 @@ See [`config/bot.json.example`](./config/bot.json.example) for an example config
 
 ### Data Files
 
-Courses, rooms, staff, exam sessions and Anto quotes come from FINKI Hub's Directus (`DIRECTUS_URL`) on startup and every hour. Courses are read from `/catalog/courses.json`, the rest from public collections.
+Courses, rooms, staff, exam sessions and Anto quotes come from FINKI Hub's Directus (`DIRECTUS_URL`) on startup and every hour. Courses are read from `/catalog/courses.json`, exam sessions from `/exam-sessions`, the rest from public collections.
 
 `/course` also reads FINKI Hub's Directus (`DIRECTUS_URL`) when it answers: the course's Discord channel, shown as a mention when a text channel of that name exists on the server, the courses whose prerequisites name it, and a master's or doctoral course's 2018 and 2023 accreditations (code, semester, credits) from its study programs. If Directus does not answer, the card is shown without them. `/staff` lists the staff member's coming consultations (day, date, time, room) from FINKI Hub's MCP server (`MCP_URL`); if it does not answer, it keeps only the consultations link.
 
@@ -113,7 +113,7 @@ You can manually trigger a data reload using the `/config reload` command.
 
 ### Sessions (Timetables)
 
-Exam sessions and their schedule files are managed in Directus. `/session` links the public file of the chosen session.
+Exam sessions and their schedule files are managed in Directus. `/session` sends the chosen session's stable link (`/exam-sessions/<slug>`), which Directus redirects to its current schedule file.
 
 ## Integration With `finki-hub/chat-bot`
 

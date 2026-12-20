@@ -119,6 +119,28 @@ const loadJsonFromUrl = async <T>({
   return fresh;
 };
 
+type LoadDirectusJsonOptions<T> = {
+  label: string;
+  onLoaded: (data: T) => void;
+  path: string;
+  schema: ZodType<T>;
+};
+
+// A JSON answer of one of the Directus extension endpoints, such as
+// /exam-sessions.
+export const loadDirectusJson = async <T>({
+  label,
+  onLoaded,
+  path: endpointPath,
+  schema,
+}: LoadDirectusJsonOptions<T>): Promise<boolean> =>
+  loadJsonFromUrl({
+    label,
+    onLoaded,
+    schema,
+    url: `${getDirectusUrl()}${endpointPath}`,
+  });
+
 type LoadCatalogFileOptions<T> = {
   file: string;
   label: string;
