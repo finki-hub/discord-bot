@@ -20,6 +20,7 @@ import { installFetchQueue, streamOptionsFor } from './streamFixture.js';
 
 const USER_ID = '00000000-0000-4000-8000-000000000002';
 const SEARCH = 'search_knowledge_base';
+const DATA_LABEL = 'Пребарувам низ податоците на ФИНКИ';
 const ANSWER_ID = /response-1$/u;
 
 type Frame = readonly [event: string, data: unknown];
@@ -201,6 +202,20 @@ const toolResult = (id: string, ok: boolean, summary: string): Frame => [
 
 const token = (text: string): Frame => ['token', { text }];
 
+const dataQuery = (id: string): Frame => [
+  'tool_call',
+  {
+    id,
+    input: { sql: 'SELECT 1' },
+    label: DATA_LABEL,
+    name: 'query_data',
+  },
+];
+const dataDone = (id: string, ok = true): Frame => [
+  'tool_result',
+  { id, name: 'query_data', ok, summary: ok ? '' : 'Алатката не успеа' },
+];
+
 const toolStatus: Frame = [
   'status',
   { label: 'Пребарувам…', state: 'searching', tool: SEARCH },
@@ -316,6 +331,33 @@ describe('tool call stream events', () => {
 
     expect(state.answer).toBe('Одговор тука.');
   });
+
+  test.each(answerPaths)(
+    'collapses repeated data steps into one counted line on the $name path',
+    async ({ run }) => {
+      const contents = await run([
+        dataQuery('a'),
+        dataDone('a'),
+        dataQuery('b'),
+        dataQuery('c'),
+        dataDone('b'),
+        dataDone('c', false),
+        toolCall('d', 'рокови'),
+        toolResult('d', true, ''),
+        token('Одговор.'),
+        ['done', {}],
+      ]);
+
+      expect(contents).toContain(`-# 🛠️ ${DATA_LABEL} ×3 · ⏳`);
+      expect(contents).toContain(
+        [
+          `-# 🛠️ ${DATA_LABEL} ×3 · ⚠️ Алатката не успеа`,
+          '-# 🔎 Пребарувам: рокови · ✅',
+        ].join('\n'),
+      );
+      expect(finalBody(contents)).toBe('Одговор.');
+    },
+  );
 
   test.each(answerPaths)(
     'keeps text in order around parallel tool calls on the $name path',
