@@ -127,6 +127,27 @@ describe('answer cards', () => {
     expect(embedsOf([course], 'Види ос.')).toHaveLength(0);
   });
 
+  test('links a course recordings page from its own site only', () => {
+    const url =
+      'https://recordings.finki-hub.com/courses/semester-4/operativni-sistemi';
+    const [card] = embedsOf(
+      [{ ...course, recordings: { count: 26, url } }],
+      'ОС има снимки.',
+    );
+
+    expect(card?.fields).toContainEqual({
+      name: 'Снимки',
+      value: `[26 снимки](${url})`,
+    });
+
+    const [foreign] = embedsOf(
+      [{ ...course, recordings: { url: 'https://example.com/courses/os' } }],
+      'ОС има снимки.',
+    );
+
+    expect(foreign?.fields?.map((field) => field.name)).not.toContain('Снимки');
+  });
+
   test('shows only the announcements the answer links or names', () => {
     const cards = embedsOf(
       [

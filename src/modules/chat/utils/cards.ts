@@ -177,6 +177,13 @@ const courseCard = (course: Course): EmbedBuilder => {
     });
   }
 
+  if (course.recordings !== undefined) {
+    const { count, url } = course.recordings;
+    const text =
+      count === undefined ? 'recordings.finki-hub.com' : `${count} снимки`;
+    embed.addFields({ name: labels.recordings, value: `[${text}](${url})` });
+  }
+
   if (course.prerequisites !== undefined) {
     embed.addFields({
       name: labels.prerequisite,
