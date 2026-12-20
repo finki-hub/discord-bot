@@ -224,6 +224,31 @@ const formatToolStep = (step: ToolStep): string => {
   return `-# ${icon} ${toSubtext(step.label)} · ${marker}${summary}`;
 };
 
+// Several calls of one tool in a row with the same label (data queries, say)
+// read as one line with a count; any still running or failed shows on it.
+const formatToolRun = (steps: ToolStep[]): string => {
+  const [first] = steps;
+  if (first === undefined) {
+    return '';
+  }
+  if (steps.length === 1) {
+    return formatToolStep(first);
+  }
+  let state: ToolStep['state'] = 'done';
+  if (steps.some((step) => step.state === 'running')) {
+    state = 'running';
+  } else if (steps.some((step) => step.state === 'failed')) {
+    state = 'failed';
+  }
+  const icon = first.name === SEARCH_TOOL ? '🔎' : '🛠️';
+  return `-# ${icon} ${toSubtext(first.label)} ×${steps.length} · ${TOOL_STEP_MARKERS[state]}`;
+};
+
+const sameRun = (step: ToolStep, run: ToolStep[]): boolean => {
+  const last = run.at(-1);
+  return last?.name === step.name && last.label === step.label;
+};
+
 // Wrap a single logical line to `width`, breaking on a space where possible so a
 // blockquote line never exceeds the message split window (see formatReasoning).
 const wrapLine = (line: string, width: number): string[] => {
@@ -274,15 +299,28 @@ const composeToolBody = (view: StreamView): string => {
       .join('\n\n');
   }
 
-  const lines = view.blocks
-    .map((block) =>
-      block.type === 'tool' ? formatToolStep(block.step) : blockText(block),
-    )
-    .filter((line) => line !== '');
-  if (view.status !== null) {
-    lines.push(`-# ${toSubtext(view.status)}`);
+  const lines: string[] = [];
+  let run: ToolStep[] = [];
+  for (const block of view.blocks) {
+    if (
+      block.type === 'tool' &&
+      (run.length === 0 || sameRun(block.step, run))
+    ) {
+      run.push(block.step);
+      continue;
+    }
+    lines.push(formatToolRun(run));
+    run = block.type === 'tool' ? [block.step] : [];
+    if (block.type === 'text') {
+      lines.push(blockText(block));
+    }
   }
-  return lines.join('\n');
+  lines.push(formatToolRun(run));
+  const shown = lines.filter((line) => line !== '');
+  if (view.status !== null) {
+    shown.push(`-# ${toSubtext(view.status)}`);
+  }
+  return shown.join('\n');
 };
 
 const composeLegacyBody = (view: StreamView): string => {
