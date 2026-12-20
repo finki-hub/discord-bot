@@ -234,14 +234,19 @@ const formatToolRun = (steps: ToolStep[]): string => {
   if (steps.length === 1) {
     return formatToolStep(first);
   }
+  const failed = steps.find((step) => step.state === 'failed');
   let state: ToolStep['state'] = 'done';
   if (steps.some((step) => step.state === 'running')) {
     state = 'running';
-  } else if (steps.some((step) => step.state === 'failed')) {
+  } else if (failed !== undefined) {
     state = 'failed';
   }
   const icon = first.name === SEARCH_TOOL ? '🔎' : '🛠️';
-  return `-# ${icon} ${toSubtext(first.label)} ×${steps.length} · ${TOOL_STEP_MARKERS[state]}`;
+  const reason =
+    state === 'failed' && failed !== undefined && failed.summary !== ''
+      ? ` ${toSubtext(failed.summary)}`
+      : '';
+  return `-# ${icon} ${toSubtext(first.label)} ×${steps.length} · ${TOOL_STEP_MARKERS[state]}${reason}`;
 };
 
 const sameRun = (step: ToolStep, run: ToolStep[]): boolean => {
@@ -309,13 +314,19 @@ const composeToolBody = (view: StreamView): string => {
       run.push(block.step);
       continue;
     }
-    lines.push(formatToolRun(run));
-    run = block.type === 'tool' ? [block.step] : [];
-    if (block.type === 'text') {
+    if (run.length > 0) {
+      lines.push(formatToolRun(run));
+    }
+    if (block.type === 'tool') {
+      run = [block.step];
+    } else {
+      run = [];
       lines.push(blockText(block));
     }
   }
-  lines.push(formatToolRun(run));
+  if (run.length > 0) {
+    lines.push(formatToolRun(run));
+  }
   const shown = lines.filter((line) => line !== '');
   if (view.status !== null) {
     shown.push(`-# ${toSubtext(view.status)}`);

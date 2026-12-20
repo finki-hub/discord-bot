@@ -213,7 +213,7 @@ const dataQuery = (id: string): Frame => [
 ];
 const dataDone = (id: string, ok = true): Frame => [
   'tool_result',
-  { id, name: 'query_data', ok, summary: '' },
+  { id, name: 'query_data', ok, summary: ok ? '' : 'Алатката не успеа' },
 ];
 
 const toolStatus: Frame = [
@@ -350,9 +350,10 @@ describe('tool call stream events', () => {
 
       expect(contents).toContain(`-# 🛠️ ${DATA_LABEL} ×3 · ⏳`);
       expect(contents).toContain(
-        [`-# 🛠️ ${DATA_LABEL} ×3 · ⚠️`, '-# 🔎 Пребарувам: рокови · ✅'].join(
-          '\n',
-        ),
+        [
+          `-# 🛠️ ${DATA_LABEL} ×3 · ⚠️ Алатката не успеа`,
+          '-# 🔎 Пребарувам: рокови · ✅',
+        ].join('\n'),
       );
       expect(finalBody(contents)).toBe('Одговор.');
     },
