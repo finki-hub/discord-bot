@@ -113,6 +113,14 @@ const CourseChannelsSchema = z.object({
   role: z.string().trim().min(1),
 });
 
+// The course's page on the recordings site, with how many recordings it has.
+const RECORDINGS_PAGE_REGEX =
+  /^https:\/\/recordings\.finki-hub\.com\/courses\/[a-z\d/-]+$/u;
+const CourseRecordingsSchema = z.object({
+  count: z.number().int().positive().optional().catch(undefined),
+  url: z.string().regex(RECORDINGS_PAGE_REGEX),
+});
+
 const CourseSchema = z.object({
   abbreviation: TEXT,
   accreditation: TEXT,
@@ -126,6 +134,7 @@ const CourseSchema = z.object({
   nameEn: TEXT,
   prerequisites: TEXT,
   professors: NAMES,
+  recordings: CourseRecordingsSchema.optional().catch(undefined),
   semester: z.number().int().min(1).max(10).optional().catch(undefined),
   type: z.literal('course'),
 });

@@ -42,6 +42,7 @@ export const labels = {
   professors: 'Професори',
   profile: 'Профил',
   questions: 'Прашања',
+  recordings: 'Снимки',
   retired: 'Пензиониран',
   retiredPlural: 'Пензионирани',
   role: 'Улога',
