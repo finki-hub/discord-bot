@@ -456,11 +456,29 @@ export const selectPeople = (
   return byIndex(found, 2);
 };
 
+// Two rooms share a name in different buildings (224 in МФ and in ТМФ): the
+// answer then has to name the building too, or no card is shown, so the card
+// never contradicts the answer.
+const roomOfAnswer = (
+  candidates: readonly Room[],
+  answer: string,
+): Room | undefined => {
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+
+  const named = candidates.filter(
+    (room) =>
+      room.building !== undefined && wordIndex(answer, room.building) !== -1,
+  );
+  return named.length === 1 ? named[0] : undefined;
+};
+
 export const selectRooms = (
   widgets: readonly Widget[],
   answer: string,
 ): Room[] => {
-  const found = new Map<string, { index: number; item: Room }>();
+  const byName = new Map<string, Map<string, Room>>();
 
   for (const widget of widgets) {
     if (widget.type !== 'rooms') {
@@ -469,15 +487,30 @@ export const selectRooms = (
 
     for (const room of widget.rooms) {
       const key = room.name.toLocaleLowerCase('mk');
-      const index = wordIndex(answer, room.name);
-
-      if (index !== -1 && !found.has(key)) {
-        found.set(key, { index, item: room });
+      const rooms = byName.getOrInsertComputed(
+        key,
+        () => new Map<string, Room>(),
+      );
+      const building = room.building?.toLocaleLowerCase('mk') ?? '';
+      if (!rooms.has(building)) {
+        rooms.set(building, room);
       }
     }
   }
 
-  return byIndex(found.values(), 3);
+  const found: Array<{ index: number; item: Room }> = [];
+
+  for (const rooms of byName.values()) {
+    const candidates = rooms.values().toArray();
+    const index = wordIndex(answer, candidates[0]?.name ?? '');
+    const room = index === -1 ? undefined : roomOfAnswer(candidates, answer);
+
+    if (room !== undefined) {
+      found.push({ index, item: room });
+    }
+  }
+
+  return byIndex(found, 3);
 };
 
 // The courses the answer (or, failing that, the question) names.
