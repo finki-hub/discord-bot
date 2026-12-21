@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { getSessionComponent } from '@/modules/session/components/components.js';
 import { getUnpublishedComingSession } from '@/modules/session/utils/coming.js';
 
 const mocks = vi.hoisted(() => ({
@@ -20,6 +21,18 @@ const january = {
   session: '2026/2027 Јануари',
   starts: '2027-01-18',
 };
+
+test('the card says when the coming session is only when given one', () => {
+  const card = (coming: null | typeof january) =>
+    JSON.stringify(
+      getSessionComponent('2025/2026 Јануари', 'https://x.mk', coming).toJSON(),
+    );
+
+  expect(card(january)).toContain(
+    '2026/2027 Јануари (18.01.2027 – 12.02.2027) уште не е објавен',
+  );
+  expect(card(null)).not.toContain('уште не е објавен');
+});
 
 describe('/session coming sessions', () => {
   beforeEach(() => {

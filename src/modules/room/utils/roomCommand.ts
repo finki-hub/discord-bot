@@ -5,7 +5,7 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
-import { getRooms } from '@/modules/room/utils/data.js';
+import { getRooms, getRoomTimetable } from '@/modules/room/utils/data.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
 import { getRoomComponent } from '../components/components.js';
@@ -50,7 +50,9 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
     await interaction.editReply({
       components: [
         ...(user ? [getMentionComponent(user)] : []),
-        ...rooms.map(getRoomComponent),
+        ...rooms.map((match) =>
+          getRoomComponent(match, getRoomTimetable(match)),
+        ),
       ],
       flags: MessageFlags.IsComponentsV2,
     });

@@ -3,15 +3,22 @@ import {
   blockQuote,
   ButtonBuilder,
   ButtonStyle,
-  ContainerBuilder,
+  type ContainerBuilder,
   heading,
   HeadingLevel,
   hyperlink,
   italic,
-  SeparatorSpacingSize,
   strikethrough,
+  subtext,
+  TextDisplayBuilder,
 } from 'discord.js';
 
+import {
+  createCard,
+  FACT_SEPARATOR,
+  sectionDivider,
+} from '@/common/components/card.js';
+import { isButtonUrl } from '@/common/utils/limits.js';
 import {
   type Consultation,
   type Consultations,
@@ -53,54 +60,63 @@ const consultationLines = (consultations: Consultation[]) => {
   return rest > 0 ? [...lines, `(+${rest})`] : lines;
 };
 
+// The name with the title and position under it, beside the photo.
+const addHeader = (containerBuilder: ContainerBuilder, information: Staff) => {
+  const { active, name, photo, position, title } = information;
+  const role = [title, position]
+    .filter((text) => text.trim().length > 0)
+    .join(FACT_SEPARATOR);
+  const header = new TextDisplayBuilder().setContent(
+    [
+      heading(active ? name : strikethrough(name), HeadingLevel.Two),
+      ...(role.length > 0 ? [subtext(role)] : []),
+      ...(active ? [] : [blockQuote(`:x: ${italic(labels.retired)}`)]),
+    ].join('\n'),
+  );
+
+  if (photo === undefined || !isButtonUrl(photo)) {
+    containerBuilder.addTextDisplayComponents(header);
+    return;
+  }
+
+  containerBuilder.addSectionComponents((section) =>
+    section
+      .addTextDisplayComponents(header)
+      .setThumbnailAccessory((thumbnail) =>
+        thumbnail.setURL(photo).setDescription(name),
+      ),
+  );
+};
+
 // `consultations`: the coming ones, an empty list for none scheduled, or
 // null when unknown (the card then keeps only the link).
 export const getStaffComponent = (
   information: Staff,
   consultations: Consultations | null = null,
 ) => {
-  const containerBuilder = new ContainerBuilder();
+  const containerBuilder = createCard();
 
-  const displayName = information.active
-    ? information.name
-    : strikethrough(information.name);
+  addHeader(containerBuilder, information);
 
-  containerBuilder.addTextDisplayComponents((textDisplay) =>
-    textDisplay.setContent(heading(displayName, HeadingLevel.Two)),
-  );
+  const facts: string[] = [];
 
-  if (!information.active) {
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(blockQuote(`:x: ${italic(labels.retired)}`)),
-    );
+  if (information.cabinet !== undefined) {
+    facts.push(`**${labels.cabinet}:** ${information.cabinet}`);
   }
 
-  containerBuilder
-    .addSeparatorComponents((separator) =>
-      separator.setSpacing(SeparatorSpacingSize.Large),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`**${labels.title}:** ${information.title}`),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`**${labels.position}:** ${information.position}`),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        `**${labels.cabinet}:** ${information.cabinet ?? '-'}`,
-      ),
-    )
-    .addSeparatorComponents((separator) =>
-      separator.setDivider(false).setSpacing(SeparatorSpacingSize.Small),
-    )
-    .addTextDisplayComponents((textDisplay) => {
-      const email =
-        information.email === undefined
-          ? '-'
-          : hyperlink(information.email, `mailto:${information.email}`);
+  if (information.email !== undefined) {
+    const email = hyperlink(information.email, `mailto:${information.email}`);
 
-      return textDisplay.setContent(`**${labels.email}:**\n${email}`);
-    });
+    facts.push(`**${labels.email}:** ${email}`);
+  }
+
+  if (facts.length > 0) {
+    containerBuilder
+      .addSeparatorComponents(sectionDivider())
+      .addTextDisplayComponents((textDisplay) =>
+        textDisplay.setContent(facts.join('\n')),
+      );
+  }
 
   if (consultations !== null) {
     const lines = [
@@ -109,16 +125,14 @@ export const getStaffComponent = (
         : [labels.noConsultations]),
       ...(consultations.readAt === undefined
         ? []
-        : [italic(`${labels.consultationsStale} ${consultations.readAt}.`)]),
+        : [subtext(`${labels.consultationsStale} ${consultations.readAt}.`)]),
     ];
 
     containerBuilder
-      .addSeparatorComponents((separator) =>
-        separator.setSpacing(SeparatorSpacingSize.Large),
-      )
+      .addSeparatorComponents(sectionDivider())
       .addTextDisplayComponents((textDisplay) =>
         textDisplay.setContent(
-          `**${labels.consultations}**\n${lines.join('\n')}`,
+          `${heading(labels.consultations, HeadingLevel.Three)}\n${lines.join('\n')}`,
         ),
       );
   }
@@ -154,9 +168,7 @@ export const getStaffComponent = (
 
   if (actionRow.components.length > 0) {
     containerBuilder
-      .addSeparatorComponents((separator) =>
-        separator.setSpacing(SeparatorSpacingSize.Large),
-      )
+      .addSeparatorComponents(sectionDivider())
       .addActionRowComponents(actionRow);
   }
 

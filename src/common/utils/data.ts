@@ -165,6 +165,8 @@ export const loadCatalogFile = async <T>({
 type LoadDirectusItemsOptions<T> = {
   collection: string;
   fields: readonly string[];
+  // A Directus filter rule, for only some of the rows.
+  filter?: object;
   label: string;
   onLoaded: (data: T) => void;
   schema: ZodType<T>;
@@ -174,11 +176,16 @@ type LoadDirectusItemsOptions<T> = {
 export const loadDirectusItems = async <T>({
   collection,
   fields,
+  filter,
   label,
   onLoaded,
   schema,
 }: LoadDirectusItemsOptions<T>): Promise<boolean> => {
-  const query = `fields=${encodeURIComponent(fields.join(','))}&limit=-1&sort=id`;
+  const query = `fields=${encodeURIComponent(fields.join(','))}&limit=-1&sort=id${
+    filter === undefined
+      ? ''
+      : `&filter=${encodeURIComponent(JSON.stringify(filter))}`
+  }`;
 
   return loadJsonFromUrl({
     label,

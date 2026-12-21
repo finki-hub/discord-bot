@@ -14,8 +14,9 @@ import {
 export const getClosestQuestion = async (question: number | string) => {
   const isNumber = typeof question === 'number';
 
+  // People count from 1, as /questions does, and the API from 0.
   if (isNumber) {
-    return getNthQuestion(question);
+    return getNthQuestion(question - 1);
   }
 
   const questions = await getQuestionNames();
@@ -51,8 +52,9 @@ export const getClosestQuestion = async (question: number | string) => {
 export const getClosestLink = async (link: number | string) => {
   const isNumber = typeof link === 'number';
 
+  // People count from 1, as /links does, and the API from 0.
   if (isNumber) {
-    return getNthLink(link);
+    return getNthLink(link - 1);
   }
 
   const links = await getLinkNames();

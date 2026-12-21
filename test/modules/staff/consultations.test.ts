@@ -95,7 +95,7 @@ describe('the staff card consultations', () => {
 });
 
 describe('a staff member without an email', () => {
-  test('parses from null, a blank or no value, and the card shows a dash', () => {
+  test('parses from null, a blank or no value, and the card leaves it out', () => {
     const base = {
       active: true,
       name: 'Мануел Трајчев',
@@ -111,9 +111,7 @@ describe('a staff member without an email', () => {
       getStaffComponent(StaffSchema.parse(base)).toJSON(),
     );
 
-    expect(text).toContain(
-      JSON.stringify(`**${labels.email}:**\n-`).slice(1, -1),
-    );
+    expect(text).not.toContain(labels.email);
     expect(text).not.toContain('mailto:');
   });
 
@@ -127,5 +125,30 @@ describe('a staff member without an email', () => {
         title: 'д-р',
       }),
     ).toThrow();
+  });
+});
+
+describe('the photo of a staff member', () => {
+  const base = {
+    active: true,
+    name: 'Име',
+    position: 'Доцент',
+    title: '',
+  };
+
+  test('is shown beside the name', () => {
+    const photo = 'https://finki.ukim.mk/photo.jpg';
+    const text = JSON.stringify(
+      getStaffComponent(StaffSchema.parse({ ...base, photo })).toJSON(),
+    );
+
+    expect(text).toContain(photo);
+    expect(text).toContain(String.raw`## Име\n-# Доцент`);
+  });
+
+  test('is left out when its address is bad', () => {
+    expect(
+      StaffSchema.parse({ ...base, photo: 'not a url' }).photo,
+    ).toBeUndefined();
   });
 });

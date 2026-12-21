@@ -1,16 +1,20 @@
 import {
-  ButtonBuilder,
   ButtonStyle,
-  ContainerBuilder,
+  type ContainerBuilder,
   heading,
   HeadingLevel,
-  SeparatorSpacingSize,
   subtext,
+  TextDisplayBuilder,
 } from 'discord.js';
 
 import {
+  createCard,
+  FACT_SEPARATOR,
+  sectionDivider,
+} from '@/common/components/card.js';
+import {
   componentTextLength,
-  MAX_COMPONENT_TEXT_LENGTH,
+  MAX_CARD_TEXT_LENGTH,
 } from '@/common/utils/limits.js';
 import { labels } from '@/translations/labels.js';
 
@@ -38,34 +42,44 @@ import {
 const addAccreditationSection = (
   containerBuilder: ContainerBuilder,
   year: AccreditationYear,
-  { lines, subjectCode }: { lines: string[]; subjectCode?: string | undefined },
+  {
+    lines,
+    status,
+    subjectCode,
+  }: {
+    lines: string[];
+    status?: string;
+    subjectCode?: string | undefined;
+  },
 ) => {
-  containerBuilder
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        heading(`${labels.accreditation} ${year}`, HeadingLevel.Three),
-      ),
-    )
-    .addSeparatorComponents((separator) => separator.setDivider(false))
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(lines.join('\n')),
-    );
+  const header = new TextDisplayBuilder().setContent(
+    [
+      heading(`${labels.accreditation} ${year}`, HeadingLevel.Three),
+      ...(status === undefined ? [] : [status]),
+    ].join('\n'),
+  );
 
-  if (subjectCode !== undefined) {
-    containerBuilder
-      .addSeparatorComponents((separator) => separator.setDivider(false))
-      .addActionRowComponents((actionRow) =>
-        actionRow.addComponents(
-          new ButtonBuilder()
+  if (subjectCode === undefined) {
+    containerBuilder.addTextDisplayComponents(header);
+  } else {
+    containerBuilder.addSectionComponents((section) =>
+      section
+        .addTextDisplayComponents(header)
+        .setButtonAccessory((button) =>
+          button
             .setLabel(labels.subjectPage)
             .setURL(`https://finki.ukim.mk/subject/${subjectCode}`)
             .setStyle(ButtonStyle.Link),
         ),
-      );
+    );
+  }
+
+  if (lines.length > 0) {
+    containerBuilder.addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(lines.join('\n')),
+    );
   }
 };
-
-const FACT_SEPARATOR = '  •  ';
 
 // courses.json's dates are YYYY-MM-DD; the card shows them as DD.MM.YYYY.
 const formatDate = (date: string) => date.split('-').toReversed().join('.');
@@ -146,9 +160,9 @@ export const programLines = (course: Course, year: AccreditationYear) => {
   ];
 };
 
-// An undergraduate course's accreditation, from courses.json: its name
-// only when it differs from the card's, its short facts on one line, the
-// programs that take it, its prerequisite and last whether it is open.
+// An undergraduate course's accreditation, from courses.json: whether it is
+// open, its name only when it differs from the card's, its short facts on
+// one line, the programs that take it and its prerequisite.
 const addCurriculumSection = (
   containerBuilder: ContainerBuilder,
   course: Course,
@@ -182,8 +196,8 @@ const addCurriculumSection = (
       ...(prerequisite === undefined
         ? []
         : [`**${labels.prerequisite}:** ${prerequisite}`]),
-      availabilityLine(course, year),
     ],
+    status: availabilityLine(course, year),
     subjectCode: code,
   });
 };
@@ -213,16 +227,11 @@ const addUnavailableSection = (
   containerBuilder: ContainerBuilder,
   year: AccreditationYear,
 ) => {
-  containerBuilder
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        heading(`${labels.accreditation} ${year}`, HeadingLevel.Three),
-      ),
-    )
-    .addSeparatorComponents((separator) => separator.setDivider(false))
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`> :x: ${labels.notAvailable}`),
-    );
+  containerBuilder.addTextDisplayComponents((textDisplay) =>
+    textDisplay.setContent(
+      `**${labels.accreditation} ${year}:** :x: ${labels.notAvailable}`,
+    ),
+  );
 };
 
 // A course is in an accreditation when courses.json gives its entry there,
@@ -250,9 +259,7 @@ const addAccreditationSections = (
   }
 
   for (const year of ACCREDITATION_YEARS) {
-    containerBuilder.addSeparatorComponents((separator) =>
-      separator.setSpacing(SeparatorSpacingSize.Large),
-    );
+    containerBuilder.addSeparatorComponents(sectionDivider());
 
     const program = programs?.[year];
 
@@ -299,15 +306,60 @@ type StaffText = {
 const linkedStaff: StaffText = { active: linkStaff, retired: getRetiredStaff };
 const plainStaff: StaffText = { active: listStaff, retired: listRetiredStaff };
 
-// Room for the line naming the user the card is for.
-const MAX_CARD_TEXT_LENGTH = MAX_COMPONENT_TEXT_LENGTH - 100;
+// A group of the staff, its names in chunks that each fit a text display.
+const addStaffGroup = (
+  containerBuilder: ContainerBuilder,
+  label: string,
+  [first = labels.none, ...more]: string[],
+) => {
+  for (const content of [`**${label}**\n${first}`, ...more]) {
+    containerBuilder.addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(content),
+    );
+  }
+};
+
+// The latest years of enrolment the card shows, and how many share a line.
+const ENROLMENT_YEARS_SHOWN = 6;
+const ENROLMENT_YEARS_PER_LINE = 3;
+
+const addEnrolment = (containerBuilder: ContainerBuilder, course: Course) => {
+  const participants = extractParticipants(course);
+
+  if (participants.length === 0) {
+    return;
+  }
+
+  const years = participants
+    .slice(0, ENROLMENT_YEARS_SHOWN)
+    .map(({ count, year }) => `**${year}:** ${count}`);
+  const lines: string[] = [
+    heading(labels.enrolledStudents, HeadingLevel.Three),
+  ];
+
+  for (let i = 0; i < years.length; i += ENROLMENT_YEARS_PER_LINE) {
+    lines.push(
+      years.slice(i, i + ENROLMENT_YEARS_PER_LINE).join(FACT_SEPARATOR),
+    );
+  }
+
+  if (participants.length > ENROLMENT_YEARS_SHOWN) {
+    lines.push(subtext(labels.latestYears));
+  }
+
+  containerBuilder
+    .addSeparatorComponents(sectionDivider())
+    .addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(lines.join('\n')),
+    );
+};
 
 const buildCourseCard = (
   course: Course,
   extras: CourseExtras,
   staff: StaffText,
 ) => {
-  const containerBuilder = new ContainerBuilder();
+  const containerBuilder = createCard();
 
   // The English name and the abbreviation, when courses.json gives them,
   // go under the name in small text.
@@ -344,102 +396,38 @@ const buildCourseCard = (
     const unlocks = unlocksText(extras.unlocks);
 
     containerBuilder
-      .addSeparatorComponents((separator) =>
-        separator.setSpacing(SeparatorSpacingSize.Large),
-      )
+      .addSeparatorComponents(sectionDivider())
       .addTextDisplayComponents((textDisplay) =>
         textDisplay.setContent(
-          heading(labels.prerequisiteFor, HeadingLevel.Three),
+          `${heading(labels.prerequisiteFor, HeadingLevel.Three)}\n${unlocks}`,
         ),
-      )
-      .addTextDisplayComponents((textDisplay) =>
-        textDisplay.setContent(unlocks),
       );
   }
 
   containerBuilder
-    .addSeparatorComponents((separator) =>
-      separator.setSpacing(SeparatorSpacingSize.Large),
-    )
+    .addSeparatorComponents(sectionDivider())
     .addTextDisplayComponents((textDisplay) =>
       textDisplay.setContent(heading(labels.staff, HeadingLevel.Three)),
-    )
-    .addSeparatorComponents((separator) => separator.setDivider(false));
-
-  const [firstProfessors = labels.none, ...moreProfessors] = staff.active(
-    course.professors,
-  );
-
-  containerBuilder.addTextDisplayComponents((textDisplay) =>
-    textDisplay.setContent(`**${labels.professors}**\n${firstProfessors}`),
-  );
-
-  for (const chunk of moreProfessors) {
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(chunk),
-    );
-  }
-
-  const [firstAssistants = labels.none, ...moreAssistants] = staff.active(
-    course.assistants,
-  );
-
-  containerBuilder.addTextDisplayComponents((textDisplay) =>
-    textDisplay.setContent(`**${labels.assistants}**\n${firstAssistants}`),
-  );
-
-  for (const chunk of moreAssistants) {
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(chunk),
-    );
-  }
-
-  const [firstRetired, ...moreRetired] = staff.retired(
-    course.professors,
-    course.assistants,
-  );
-
-  if (firstRetired !== undefined) {
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`**${labels.retiredPlural}**\n${firstRetired}`),
     );
 
-    for (const chunk of moreRetired) {
-      containerBuilder.addTextDisplayComponents((textDisplay) =>
-        textDisplay.setContent(chunk),
-      );
-    }
+  addStaffGroup(
+    containerBuilder,
+    labels.professors,
+    staff.active(course.professors),
+  );
+  addStaffGroup(
+    containerBuilder,
+    labels.assistants,
+    staff.active(course.assistants),
+  );
+
+  const retired = staff.retired(course.professors, course.assistants);
+
+  if (retired.length > 0) {
+    addStaffGroup(containerBuilder, labels.retiredPlural, retired);
   }
 
-  const participants = extractParticipants(course);
-
-  if (participants.length > 0) {
-    containerBuilder
-      .addSeparatorComponents((separator) =>
-        separator.setSpacing(SeparatorSpacingSize.Large),
-      )
-      .addTextDisplayComponents((textDisplay) =>
-        textDisplay.setContent(
-          heading(labels.enrolledStudents, HeadingLevel.Three),
-        ),
-      )
-      .addSeparatorComponents((separator) => separator.setDivider(false));
-
-    const participantLines: string[] = [];
-
-    for (let i = 0; i < participants.length; i += 3) {
-      participantLines.push(
-        participants
-          .slice(i, i + 3)
-          .map(({ count, year }) => `**${year}:** ${count}`)
-          .join(FACT_SEPARATOR),
-      );
-    }
-
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(participantLines.join('\n')),
-    );
-  }
+  addEnrolment(containerBuilder, course);
 
   return containerBuilder;
 };

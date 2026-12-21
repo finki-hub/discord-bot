@@ -2,7 +2,11 @@ import {
   loadDirectusItems,
   schedulePeriodicReload,
 } from '@/common/utils/data.js';
-import { type Room, RoomSchema } from '@/modules/room/schemas/Room.js';
+import {
+  type Room,
+  RoomClassSchema,
+  RoomSchema,
+} from '@/modules/room/schemas/Room.js';
 
 import { clearTransformedRooms } from './cache.js';
 
@@ -10,17 +14,44 @@ const ROOM_FIELDS = [
   'capacity',
   'description',
   'floor',
+  'id',
   'location',
   'mrbs',
   'name',
   'type',
 ];
 
-const state: { rooms: Room[] } = {
+const state: { classrooms: Map<number, string>; rooms: Room[] } = {
+  classrooms: new Map(),
   rooms: [],
 };
 
-export const reloadRooms = async () => {
+// The names the current timetable gives its rooms. The room cards only lose
+// their timetable link without them, so a failure (already logged) is let go.
+const reloadClassrooms = async () => {
+  try {
+    await loadDirectusItems({
+      collection: 'timetable_slots',
+      fields: ['classroom', 'room'],
+      filter: {
+        classroom: { _nempty: true },
+        room: { _nnull: true },
+        timetable: { hidden: { _eq: false }, main: { _eq: true } },
+      },
+      label: 'classrooms',
+      onLoaded: (data: Array<{ classroom: string; room: number }>) => {
+        state.classrooms = new Map(
+          data.map(({ classroom, room }) => [room, classroom]),
+        );
+      },
+      schema: RoomClassSchema.array(),
+    });
+  } catch {
+    // The last names read stay in use.
+  }
+};
+
+const loadRooms = async () => {
   await loadDirectusItems({
     collection: 'rooms',
     fields: ROOM_FIELDS,
@@ -33,6 +64,10 @@ export const reloadRooms = async () => {
   });
 };
 
+export const reloadRooms = async () => {
+  await Promise.all([loadRooms(), reloadClassrooms()]);
+};
+
 export const startPeriodicReload = () => {
   schedulePeriodicReload({
     label: 'rooms',
@@ -41,3 +76,13 @@ export const startPeriodicReload = () => {
 };
 
 export const getRooms = (): Room[] => state.rooms;
+
+// The room's page on the timetables site, when the current timetable has
+// classes in it.
+export const getRoomTimetable = ({ id }: Room) => {
+  const classroom = state.classrooms.get(id);
+
+  return classroom === undefined
+    ? undefined
+    : `https://timetables.finki-hub.com/?view=classroom&entity=${encodeURIComponent(classroom)}`;
+};
