@@ -16,12 +16,14 @@ import {
   type CardContext,
   type ConsultationSlot,
   type Course,
+  type ExamSession,
   parseWidgets,
   type PaymentCard,
   type Person,
   type Room,
   selectAnnouncements,
   selectCourses,
+  selectExamSessions,
   selectPayments,
   selectPeople,
   selectRooms,
@@ -269,6 +271,28 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
   return embed;
 };
 
+// "18.01.2027"
+const fullDate = (isoDate: string): string =>
+  isoDate.split('-').toReversed().join('.');
+
+const examSessionCard = (
+  { ends, session, starts, url }: ExamSession,
+  facts: AnswerFacts,
+): EmbedBuilder => {
+  const embed = card().setTitle(clip(session, 256));
+  const dates = `**${fullDate(starts)} – ${fullDate(ends)}**`;
+
+  if (url === undefined) {
+    return embed.setDescription(`${dates}\n${labels.examScheduleUnpublished}`);
+  }
+
+  return embed
+    .setURL(url)
+    .setDescription(
+      facts.hasLink(url) ? dates : `${dates}\n[${labels.examSchedule}](${url})`,
+    );
+};
+
 const roomCard = (room: Room, facts: AnswerFacts): EmbedBuilder => {
   const embed = card().setTitle(clip(room.name, 256));
   const inline = (name: string, value: string | undefined) => {
@@ -349,6 +373,9 @@ export const answerCards = (
       personCard(person, facts),
     ),
     ...selectPayments(checked, context.answer).map(paymentCard),
+    ...selectExamSessions(checked, context.answer).map((session) =>
+      examSessionCard(session, facts),
+    ),
     ...selectRooms(checked, context.answer).map((room) =>
       roomCard(room, facts),
     ),

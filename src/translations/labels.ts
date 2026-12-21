@@ -24,6 +24,8 @@ export const labels = {
   electiveFor: 'Изборен на',
   email: 'Електронска пошта',
   enrolledStudents: 'Запишани студенти',
+  examSchedule: 'Распоред на испитите',
+  examScheduleUnpublished: 'Распоредот уште не е објавен.',
   fillPaymentOrder: 'Пополни уплатница',
   firstCycle: 'Прв (додипломски студии)',
   floor: 'Кат',

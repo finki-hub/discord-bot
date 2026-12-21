@@ -358,6 +358,40 @@ describe('payment cards', () => {
       embedsOf([payments], 'Партиципацијата зависи од кредитите.'),
     ).toHaveLength(0);
   });
+
+  const examSessions = {
+    items: [
+      {
+        ends: '2027-02-12',
+        session: '2026/2027 Јануари',
+        starts: '2027-01-18',
+      },
+      {
+        ends: '2027-07-02',
+        session: '2026/2027 Јуни',
+        starts: '2027-06-02',
+        url: 'https://data.finki-hub.com/exam-sessions/2026-2027-juni',
+      },
+    ],
+    type: 'examSessions',
+  };
+
+  test('shows the exam sessions whose dates the answer gives', () => {
+    const [january, june] = embedsOf(
+      [examSessions],
+      'Јануарската почнува на 18 јануари, а јунската на 02.06.2027.',
+    );
+
+    expect(january?.title).toBe('2026/2027 Јануари');
+    expect(january?.description).toBe(
+      '**18.01.2027 – 12.02.2027**\nРаспоредот уште не е објавен.',
+    );
+    expect(june?.url).toBe(examSessions.items[1]?.url);
+    expect(june?.description).toContain('[Распоред на испитите]');
+    expect(
+      embedsOf([examSessions], 'Распоредот за 2025/2026 е објавен.'),
+    ).toHaveLength(0);
+  });
 });
 
 describe('showing cards', () => {
