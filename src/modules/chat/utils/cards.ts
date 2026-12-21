@@ -9,6 +9,7 @@ import { logger } from '@/common/logger/index.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 import { courseChannelText } from '@/modules/course/utils/details.js';
+import { fullDate } from '@/translations/commands.js';
 import { labels } from '@/translations/labels.js';
 
 import { type AnswerFacts, answerFacts } from './answerFacts.js';
@@ -270,10 +271,6 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
 
   return embed;
 };
-
-// "18.01.2027"
-const fullDate = (isoDate: string): string =>
-  isoDate.split('-').toReversed().join('.');
 
 const examSessionCard = (
   { ends, session, starts, url }: ExamSession,

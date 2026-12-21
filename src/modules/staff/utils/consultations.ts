@@ -1,18 +1,13 @@
-/* eslint-disable import-x/no-unresolved -- the SDK's subpath exports resolve in TypeScript, not in the import plugin */
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-/* eslint-enable import-x/no-unresolved -- only the two SDK imports above */
 import { z } from 'zod';
 
 import { logger } from '@/common/logger/index.js';
+import { callMcpTool } from '@/common/utils/mcp.js';
 import { meetingLink, readAt } from '@/common/utils/meetingLink.js';
-import { getMcpUrl } from '@/configuration/environment.js';
 
 // A staff member's coming consultations, from FINKI Hub's MCP server, which
 // reads them from the public consultations pages. When it does not answer and
 // nothing was read before, the card keeps only its link.
 
-const CONSULTATIONS_TIMEOUT_MS = 8_000;
 const CONSULTATIONS_TTL_MS = 15 * 60 * 1_000;
 const SKOPJE_TIME_ZONE = 'Europe/Skopje';
 
@@ -108,35 +103,14 @@ export const toConsultations = (
   return joined;
 };
 
-const readSlots = async (name: string, url: string) => {
-  const transport = new StreamableHTTPClientTransport(new URL(url));
-  const client = new Client({
-    name: 'finki-hub-discord-bot',
-    version: '1.0.0',
-  });
+const readSlots = async (name: string) => {
+  const { consultations } = StaffSchema.parse(
+    await callMcpTool('get_staff', { include: ['consultations'], name }),
+  );
 
-  try {
-    await client.connect(transport, {
-      signal: AbortSignal.timeout(CONSULTATIONS_TIMEOUT_MS),
-    });
-    const result = await client.callTool(
-      { arguments: { include: ['consultations'], name }, name: 'get_staff' },
-      undefined,
-      { signal: AbortSignal.timeout(CONSULTATIONS_TIMEOUT_MS) },
-    );
-    const content = z
-      .array(z.object({ text: z.string().optional(), type: z.string() }))
-      .parse(result.content);
-    const text = content.find((part) => part.type === 'text')?.text ?? '{}';
-
-    const consultations = StaffSchema.parse(JSON.parse(text)).consultations;
-
-    return consultations?.slots === undefined || consultations.slots === null
-      ? null
-      : { readAt: consultations.updated_at, slots: consultations.slots };
-  } finally {
-    await client.close();
-  }
+  return consultations?.slots === undefined || consultations.slots === null
+    ? null
+    : { readAt: consultations.updated_at, slots: consultations.slots };
 };
 
 type Read = { readAt: string | undefined; slots: RawSlot[] };
@@ -162,7 +136,7 @@ export const getConsultations = async (
   }
 
   try {
-    const read = await readSlots(name, getMcpUrl());
+    const read = await readSlots(name);
 
     if (read === null) {
       return cached ? toResult(cached) : null;
