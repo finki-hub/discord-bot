@@ -34,6 +34,7 @@ const reloadClassrooms = async () => {
       collection: 'timetable_slots',
       fields: ['classroom', 'room'],
       filter: {
+        classroom: { _nempty: true },
         room: { _nnull: true },
         timetable: { hidden: { _eq: false }, main: { _eq: true } },
       },

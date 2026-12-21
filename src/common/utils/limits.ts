@@ -6,6 +6,8 @@ import { codeBlock } from 'discord.js';
 export const MAX_ACTION_ROW_BUTTONS = 5;
 export const MAX_MESSAGE_LENGTH = 2_000;
 export const MAX_COMPONENT_TEXT_LENGTH = 4_000;
+// Leaves room for the line naming the user a card is for.
+export const MAX_CARD_TEXT_LENGTH = MAX_COMPONENT_TEXT_LENGTH - 100;
 
 const MAX_BUTTON_LABEL_LENGTH = 80;
 const MAX_BUTTON_URL_LENGTH = 512;
@@ -16,10 +18,11 @@ export const truncateButtonLabel = (label: string) =>
     ? `${label.slice(0, MAX_BUTTON_LABEL_LENGTH - 1).trimEnd()}…`
     : label;
 
-export const truncateComponentText = (text: string) =>
-  text.length > MAX_COMPONENT_TEXT_LENGTH
-    ? `${text.slice(0, MAX_COMPONENT_TEXT_LENGTH - 1).trimEnd()}…`
-    : text;
+export const truncateComponentText = (
+  text: string,
+  maxLength = MAX_COMPONENT_TEXT_LENGTH,
+) =>
+  text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 
 export const isButtonUrl = (url: string) =>
   url.length <= MAX_BUTTON_URL_LENGTH &&

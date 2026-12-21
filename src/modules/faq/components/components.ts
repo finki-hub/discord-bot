@@ -11,6 +11,7 @@ import { createCard, sectionDivider } from '@/common/components/card.js';
 import {
   isButtonUrl,
   MAX_ACTION_ROW_BUTTONS,
+  MAX_CARD_TEXT_LENGTH,
   truncateButtonLabel,
   truncateComponentText,
 } from '@/common/utils/limits.js';
@@ -78,6 +79,7 @@ export const getLinkComponent = ({ description, name, url }: Link) => {
           subtext(`<${normalizedUrl}>`),
           ...(details.length > 0 ? [details] : []),
         ].join('\n'),
+        MAX_CARD_TEXT_LENGTH,
       ),
     ),
   );

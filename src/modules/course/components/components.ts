@@ -14,7 +14,7 @@ import {
 } from '@/common/components/card.js';
 import {
   componentTextLength,
-  MAX_COMPONENT_TEXT_LENGTH,
+  MAX_CARD_TEXT_LENGTH,
 } from '@/common/utils/limits.js';
 import { labels } from '@/translations/labels.js';
 
@@ -305,9 +305,6 @@ type StaffText = {
 
 const linkedStaff: StaffText = { active: linkStaff, retired: getRetiredStaff };
 const plainStaff: StaffText = { active: listStaff, retired: listRetiredStaff };
-
-// Room for the line naming the user the card is for.
-const MAX_CARD_TEXT_LENGTH = MAX_COMPONENT_TEXT_LENGTH - 100;
 
 // A group of the staff, its names in chunks that each fit a text display.
 const addStaffGroup = (

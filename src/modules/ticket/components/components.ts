@@ -51,7 +51,9 @@ const buildTicketCreateButtons = (
     if (emoji === undefined) {
       button.setLabel(truncateButtonLabel(`${index + 1}. ${ticketType.name}`));
     } else {
-      button.setLabel(truncateButtonLabel(ticketType.name)).setEmoji(emoji);
+      button
+        .setLabel(truncateButtonLabel(ticketType.name.trim()) || `${index + 1}`)
+        .setEmoji(emoji);
     }
 
     buttons.push(button);

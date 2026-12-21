@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getRoomComponent } from '@/modules/room/components/components.js';
 import { type Room, RoomSchema } from '@/modules/room/schemas/Room.js';
@@ -29,6 +29,16 @@ describe('the room card', () => {
     );
   });
 
+  test('has a button for its timetable', () => {
+    const url = 'https://timetables.finki-hub.com/?view=classroom&entity=223';
+    const text = JSON.stringify(
+      getRoomComponent(RoomSchema.parse(row), url).toJSON(),
+    );
+
+    expect(text).toContain(labels.timetable);
+    expect(text).toContain(url);
+  });
+
   test('leaves out what is not known', () => {
     const text = textOf(
       RoomSchema.parse({ ...row, capacity: null, floor: null }),
@@ -51,7 +61,13 @@ const stubDirectus = (slots: () => Response) => {
 };
 
 describe('the timetable of a room', () => {
+  // Without a saved copy, so a failed read reaches the names in memory.
+  beforeEach(() => {
+    vi.stubEnv('SNAPSHOT_DIR', '');
+  });
+
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 

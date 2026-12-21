@@ -5,6 +5,7 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
+import { allowedMentions } from '@/common/utils/messages.js';
 import { getLinkComponent } from '@/modules/faq/components/components.js';
 import { getClosestLink } from '@/modules/faq/utils/search.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
@@ -43,6 +44,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   }
 
   await interaction.editReply({
+    ...allowedMentions(user ? [user.id] : []),
     components: [
       ...(user ? [getMentionComponent(user)] : []),
       getLinkComponent(link),

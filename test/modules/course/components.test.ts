@@ -244,9 +244,15 @@ describe('the size of the course card', () => {
       { channels: ['<#1>'], unlocks: ['Напредни бази на податоци'] },
     ).toJSON();
     const count = (component: unknown): number => {
-      const { components = [] } = component as { components?: unknown[] };
+      const { accessory, components = [] } = component as {
+        accessory?: unknown;
+        components?: unknown[];
+      };
 
-      return 1 + components.reduce<number>((sum, c) => sum + count(c), 0);
+      return (
+        (accessory === undefined ? 1 : 2) +
+        components.reduce<number>((sum, c) => sum + count(c), 0)
+      );
     };
 
     // One more for the line naming the user the card is for.
