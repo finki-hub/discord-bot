@@ -6,6 +6,9 @@ import { errorCategory } from '@/common/utils/safeError.js';
 
 const ACADEMIC_YEAR_REGEX = /^\d{4}\/\d{4}\s+/u;
 
+// Later sessions are not the one asked about yet.
+const DAYS_AHEAD = 60;
+
 const ComingSchema = z.object({
   coming: z
     .array(
@@ -29,6 +32,7 @@ const periodOf = (session: string) => session.replace(ACADEMIC_YEAR_REGEX, '');
 export const getUnpublishedComingSession = async (
   chosen: string,
   sessions: readonly string[],
+  today = Temporal.Now.plainDateISO('Europe/Skopje'),
 ): Promise<ComingSession | null> => {
   const period = periodOf(chosen);
 
@@ -43,7 +47,10 @@ export const getUnpublishedComingSession = async (
         query: period,
       }),
     );
-    const next = coming.find((item) => periodOf(item.session) === period);
+    const latestStart = today.add({ days: DAYS_AHEAD }).toString();
+    const next = coming.find(
+      (item) => periodOf(item.session) === period && item.starts <= latestStart,
+    );
 
     return next === undefined || sessions.includes(next.session) ? null : next;
   } catch (error) {

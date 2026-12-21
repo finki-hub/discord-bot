@@ -3,6 +3,8 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { logger } from '@/common/logger/index.js';
+import { errorCategory } from '@/common/utils/safeError.js';
 import { getUnpublishedComingSession } from '@/modules/session/utils/coming.js';
 import { getSessions } from '@/modules/session/utils/data.js';
 import { getClosestSession } from '@/modules/session/utils/search.js';
@@ -61,8 +63,13 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   );
 
   if (coming !== null) {
-    await interaction.editReply({
-      content: `${content}\n${commandResponseFunctions.sessionNotPublished(coming)}`,
-    });
+    try {
+      await interaction.editReply({
+        content: `${content}\n${commandResponseFunctions.sessionNotPublished(coming)}`,
+      });
+    } catch (error) {
+      // The link is already there.
+      logger.warn(`Failed adding the coming session (${errorCategory(error)})`);
+    }
   }
 };

@@ -14,6 +14,7 @@ const published = [
   '2025/2026 Зимски - Втор Колоквиум',
   '2024/2025 Јануари',
 ];
+const TODAY = Temporal.PlainDate.from('2026-12-22');
 const january = {
   ends: '2027-02-12',
   session: '2026/2027 Јануари',
@@ -27,13 +28,13 @@ describe('/session coming sessions', () => {
 
   test('finds the unpublished session of the same period', async () => {
     await expect(
-      getUnpublishedComingSession('2025/2026 Јануари', published),
+      getUnpublishedComingSession('2025/2026 Јануари', published, TODAY),
     ).resolves.toStrictEqual(january);
   });
 
   test('leaves an older schedule asked for on purpose alone', async () => {
     await expect(
-      getUnpublishedComingSession('2024/2025 Јануари', published),
+      getUnpublishedComingSession('2024/2025 Јануари', published, TODAY),
     ).resolves.toBeNull();
     expect(mocks.callMcpTool).not.toHaveBeenCalled();
   });
@@ -43,6 +44,7 @@ describe('/session coming sessions', () => {
       getUnpublishedComingSession(
         '2025/2026 Зимски - Втор Колоквиум',
         published,
+        TODAY,
       ),
     ).resolves.toBeNull();
     mocks.callMcpTool.mockResolvedValue({
@@ -52,6 +54,17 @@ describe('/session coming sessions', () => {
       getUnpublishedComingSession(
         '2026/2027 Зимски - Прв Колоквиум',
         published,
+        TODAY,
+      ),
+    ).resolves.toBeNull();
+  });
+
+  test('says nothing about a session months away', async () => {
+    await expect(
+      getUnpublishedComingSession(
+        '2025/2026 Јануари',
+        published,
+        Temporal.PlainDate.from('2026-10-01'),
       ),
     ).resolves.toBeNull();
   });
@@ -60,7 +73,7 @@ describe('/session coming sessions', () => {
     mocks.callMcpTool.mockRejectedValue(new Error('down'));
 
     await expect(
-      getUnpublishedComingSession('2025/2026 Јануари', published),
+      getUnpublishedComingSession('2025/2026 Јануари', published, TODAY),
     ).resolves.toBeNull();
   });
 });
