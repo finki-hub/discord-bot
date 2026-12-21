@@ -128,12 +128,18 @@ const personCard = ({ name, readAt, slots, staff }: Person): EmbedBuilder => {
 const semesterSeason = (semester: number) =>
   semester % 2 === 0 ? 'летен' : 'зимски';
 
+// The course on courses.finki-hub.com, which opens it from its code or name.
+const courseListingUrl = (course: Course): string =>
+  `https://courses.finki-hub.com/?course=${encodeURIComponent(course.code ?? course.name)}`;
+
 const courseCard = (course: Course): EmbedBuilder => {
   const title =
     course.abbreviation === undefined
       ? course.name
       : `${course.name} (${course.abbreviation})`;
-  const embed = card().setTitle(clip(title, 256));
+  const embed = card()
+    .setTitle(clip(title, 256))
+    .setURL(courseListingUrl(course));
   const inline = (name: string, value: string | undefined) => {
     addInline(embed, name, value);
   };

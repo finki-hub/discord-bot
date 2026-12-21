@@ -119,6 +119,7 @@ describe('answer cards', () => {
     const [card] = embedsOf([course], 'ОС носи 6 кредити.');
 
     expect(card?.title).toBe('Оперативни системи (ОС)');
+    expect(card?.url).toBe('https://courses.finki-hub.com/?course=F23L2S017');
     expect(card?.fields?.slice(0, 3)).toStrictEqual([
       { inline: true, name: 'Код', value: 'F23L2S017' },
       { inline: true, name: 'Семестар', value: '4 (летен)' },
