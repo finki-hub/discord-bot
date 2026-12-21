@@ -126,6 +126,15 @@ describe('answer cards', () => {
       { inline: true, name: 'Кредити', value: '6 ЕКТС' },
     ]);
     expect(embedsOf([course], 'Види ос.')).toHaveLength(0);
+
+    const [codeless] = embedsOf(
+      [{ ...course, code: undefined }],
+      'ОС носи 6 кредити.',
+    );
+
+    expect(codeless?.url).toBe(
+      `https://courses.finki-hub.com/?course=${encodeURIComponent('Оперативни системи')}`,
+    );
   });
 
   test('links a course recordings page from its own site only', () => {
