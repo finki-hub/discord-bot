@@ -24,6 +24,7 @@ import {
   BotConfigKeysSchema,
   RequiredBotConfigSchema,
 } from '@/modules/admin/schemas/BotConfig.js';
+import { reloadCalendar } from '@/modules/calendar/utils/data.js';
 import { reloadCourses } from '@/modules/course/utils/data.js';
 import { reloadQuotes } from '@/modules/misc/utils/data.js';
 import { reloadRooms } from '@/modules/room/utils/data.js';
@@ -224,6 +225,7 @@ const handleConfigSet = async (interaction: ChatInputCommandInteraction) => {
 const reloadData = async (guildId: string | undefined): Promise<boolean> => {
   try {
     await Promise.all([
+      reloadCalendar(),
       reloadCourses(),
       reloadQuotes(),
       reloadRooms(),

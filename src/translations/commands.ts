@@ -4,6 +4,7 @@ export const commandDescriptions = {
   about: 'За Discord ботот',
   anto: 'Преземи случајна Анто цитата',
   ask: 'Испрати промпт до LLM агентот',
+  calendar: 'Преземи академски календар',
   'config get': 'Преземи конфигурација',
   'config reload': 'Освежи ги конфигурацијата и податоците',
   'config set': 'Измени конфигурација',

@@ -1,0 +1,40 @@
+import {
+  type ChatInputCommandInteraction,
+  MessageFlags,
+  SlashCommandBuilder,
+} from 'discord.js';
+
+import { getMentionComponent } from '@/common/components/mention.js';
+import { allowedMentions } from '@/common/utils/messages.js';
+import { getCalendarComponent } from '@/modules/calendar/components/components.js';
+import { getCalendar } from '@/modules/calendar/utils/data.js';
+import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+
+export const name = 'calendar';
+
+export const data = new SlashCommandBuilder()
+  .setName(name)
+  .setDescription(commandDescriptions[name])
+  .addUserOption((option) =>
+    option.setName('user').setDescription('Корисник').setRequired(false),
+  );
+
+export const execute = async (interaction: ChatInputCommandInteraction) => {
+  const user = interaction.options.getUser('user');
+  const events = getCalendar();
+
+  if (events === null) {
+    await interaction.editReply(commandErrors.dataFetchFailed);
+
+    return;
+  }
+
+  await interaction.editReply({
+    ...allowedMentions(user ? [user.id] : []),
+    components: [
+      ...(user ? [getMentionComponent(user)] : []),
+      getCalendarComponent(events),
+    ],
+    flags: MessageFlags.IsComponentsV2,
+  });
+};

@@ -1,4 +1,5 @@
 export const labels = {
+  academicCalendar: 'Академски календар',
   accreditation: 'Акредитација',
   activatesOn: 'Се активира на',
   active: 'Активен',
@@ -30,6 +31,7 @@ export const labels = {
   firstCycle: 'Прв (додипломски студии)',
   floor: 'Кат',
   groundFloor: 'Приземје',
+  lastDayToday: 'последен ден денес',
   lastExam: 'последен рок',
   // The enrolment lists only the latest years of a long history.
   latestYears: 'Прикажани се последните години.',
@@ -38,9 +40,12 @@ export const labels = {
   mandatoryFor: 'Задолжителен на',
   mrbs: 'MRBS',
   name: 'Име',
+  next: 'Следно',
   noConsultations: 'Нема закажани консултации во наредната недела.',
+  noEvents: 'Нема настани.',
   none: 'Нема',
   notAvailable: 'Недостапен',
+  now: 'Во тек',
   onlineLink: 'Онлајн линк',
   open: 'Отвори',
   paidWhen: 'Се плаќа',
@@ -68,7 +73,10 @@ export const labels = {
   thirdCycle: 'Трет (докторски студии)',
   timetable: 'Распоред',
   type: 'Тип',
+  undergraduateStudies: 'Додипломски студии',
   unknown: '?',
+  until: 'до',
+  wholeCalendar: 'Цел календар',
 };
 
 export const toolStatusLabels = new Map<string, string>([

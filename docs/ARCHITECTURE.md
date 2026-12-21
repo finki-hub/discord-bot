@@ -185,19 +185,20 @@ The **modules** layer contains feature-specific functionality. Each module is se
 
 ### Available Modules
 
-| Module    | Description                          |
-| --------- | ------------------------------------ |
-| `admin`   | Bot administration and configuration |
-| `chat`    | AI chat integration                  |
-| `course`  | Course information and management    |
-| `data`    | Data loading and management          |
-| `faq`     | Frequently asked questions           |
-| `help`    | Help command and documentation       |
-| `misc`    | Miscellaneous commands               |
-| `room`    | Room/channel management              |
-| `session` | Session management                   |
-| `staff`   | Staff-related features               |
-| `ticket`  | Ticketing system                     |
+| Module     | Description                          |
+| ---------- | ------------------------------------ |
+| `admin`    | Bot administration and configuration |
+| `calendar` | Academic calendar                    |
+| `chat`     | AI chat integration                  |
+| `course`   | Course information and management    |
+| `data`     | Data loading and management          |
+| `faq`      | Frequently asked questions           |
+| `help`     | Help command and documentation       |
+| `misc`     | Miscellaneous commands               |
+| `room`     | Room/channel management              |
+| `session`  | Session management                   |
+| `staff`    | Staff-related features               |
+| `ticket`   | Ticketing system                     |
 
 ### Module Structure
 
