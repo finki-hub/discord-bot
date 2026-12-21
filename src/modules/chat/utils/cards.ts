@@ -286,9 +286,16 @@ export const answerCards = (
   }
 
   const facts = answerFacts(context.answer);
+  const noFacts = {
+    ...facts,
+    statesCredits: () => false,
+    statesSemester: () => false,
+  };
+  const courses = selectCourses(checked, context);
   const cards = [
-    ...selectCourses(checked, context).map((course) =>
-      courseCard(course, facts),
+    // With several courses the answer's numbers may be about another one.
+    ...courses.map((course) =>
+      courseCard(course, courses.length === 1 ? facts : noFacts),
     ),
     ...selectPeople(checked, context).map((person) =>
       personCard(person, facts),

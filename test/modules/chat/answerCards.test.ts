@@ -133,6 +133,21 @@ describe('answer cards', () => {
       { inline: true, name: 'Семестар', value: '4 (летен)' },
     ]);
     expect(card?.fields?.map((field) => field.name)).not.toContain('Кредити');
+
+    const both = embedsOf(
+      [
+        course,
+        {
+          ...course,
+          abbreviation: 'БП',
+          code: 'F23L2W002',
+          name: 'Бази на податоци',
+        },
+      ],
+      'ОС и БП носат по 6 кредити.',
+    );
+
+    expect(both[0]?.fields?.map((field) => field.name)).toContain('Кредити');
     expect(embedsOf([course], 'Види ос.')).toHaveLength(0);
 
     const [codeless] = embedsOf(

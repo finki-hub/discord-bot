@@ -1,5 +1,5 @@
-const LINK = /https?:\/\/[^\s<>()[\]"'`]+/gu;
-const TRAILING_PUNCTUATION = new Set(['!', ',', '.', ':', ';', '?']);
+const LINK = /https?:\/\/[^\s<>()[\]"'`*“”„«»]+/gu;
+const TRAILING_PUNCTUATION = new Set(['!', ',', '.', ':', ';', '?', '_']);
 const CREDITS = /(?<![\d,.])(?<count>\d+)\s*(?:ЕКТС|кредит)/giu;
 const SEMESTER =
   /(?<![\d,.])(?<before>\d+)\.?\s*семестар|семестар\s*(?<after>\d+)(?!\d|[,.]\d)/giu;
