@@ -39,11 +39,26 @@ export const commandResponses = {
   ticketMessageSent: 'Пораката за тикети е испратена.',
 };
 
+// "18.01.2027"
+export const fullDate = (isoDate: string): string =>
+  isoDate.split('-').toReversed().join('.');
+
 export const commandResponseFunctions = {
   chatHistoryDeleted: (conversations: number, feedback: number) =>
     `Избришани се твоите зачувани разговори (${conversations}) и оценки на одговори (${feedback}).`,
 
   commandFor: (userId: string) => italic(`за ${userMention(userId)}`),
+
+  sessionNotPublished: ({
+    ends,
+    session,
+    starts,
+  }: {
+    ends: string;
+    session: string;
+    starts: string;
+  }) =>
+    `Распоредот за ${session} (${fullDate(starts)} – ${fullDate(ends)}) уште не е објавен.`,
 };
 
 export const commandErrors = {

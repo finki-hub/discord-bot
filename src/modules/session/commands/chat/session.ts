@@ -3,6 +3,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { getUnpublishedComingSession } from '@/modules/session/utils/coming.js';
 import { getSessions } from '@/modules/session/utils/data.js';
 import { getClosestSession } from '@/modules/session/utils/search.js';
 import {
@@ -43,7 +44,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     return;
   }
 
-  const fileUrl = information[1];
+  const [chosen, fileUrl] = information;
 
   const content = user
     ? `${commandResponseFunctions.commandFor(user.id)}\n${fileUrl}`
@@ -52,4 +53,16 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   await interaction.editReply({
     content,
   });
+
+  // Added after the link, which should not wait for it.
+  const coming = await getUnpublishedComingSession(
+    chosen,
+    Object.keys(getSessions()),
+  );
+
+  if (coming !== null) {
+    await interaction.editReply({
+      content: `${content}\n${commandResponseFunctions.sessionNotPublished(coming)}`,
+    });
+  }
 };
