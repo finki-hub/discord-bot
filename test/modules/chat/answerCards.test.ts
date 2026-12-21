@@ -305,6 +305,55 @@ const answerMessage = (content: string) => {
   return { edited, message };
 };
 
+describe('payment cards', () => {
+  const payments = {
+    items: [
+      {
+        account: 'ФИНКИ: 160016170078813',
+        amount: 2_000,
+        programme: '41',
+        purposeCode: 'STDY',
+        revenueCode: '723012',
+        title: 'Мирување на студиите',
+        url: 'https://payments.finki-hub.com/study-freeze/',
+        variants: [{ amount: 2_000, label: 'Продолжување по мирување' }],
+      },
+      {
+        amount: 750,
+        revenueCode: '723012',
+        title: 'ИКСА',
+        url: 'https://payments.finki-hub.com/iksa/',
+      },
+      {
+        amount: 1,
+        revenueCode: '723012',
+        title: 'Лажна',
+        url: 'https://evil.example/fee/',
+      },
+    ],
+    payee: 'Трезор на Министерството за финансии, 100000000063095',
+    type: 'payments',
+  };
+
+  test('shows the fees the answer names, with the order page', () => {
+    const cards = embedsOf(
+      [payments],
+      'За мирувањето на студиите плаќате 2.000 денари. Лажна уплата нема.',
+    );
+
+    expect(cards.map((card) => card.title)).toStrictEqual([
+      'Мирување на студиите',
+    ]);
+    expect(cards[0]?.url).toBe('https://payments.finki-hub.com/study-freeze/');
+    expect(cards[0]?.description).toContain('2.000 ден.');
+    expect(cards[0]?.description).toContain('Пополни уплатница');
+    expect(cards[0]?.fields?.map((field) => field.value)).toContain('723012');
+    expect(
+      embedsOf([payments], 'Партиципацијата зависи од кредитите.'),
+    ).toHaveLength(0);
+  });
+});
+
 describe('showing cards', () => {
   test('shows the cards on the answer itself', async () => {
     const { edited, message } = answerMessage('Види https://finki.ukim.mk/a');
