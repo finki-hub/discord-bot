@@ -6,6 +6,8 @@ import { z } from 'zod';
 
 import { meetingLink, readAt } from '@/common/utils/meetingLink.js';
 
+import { answerFacts } from './answerFacts.js';
+
 const WEEKDAYS = [
   'Понеделник',
   'Вторник',
@@ -274,7 +276,12 @@ export const selectAnnouncements = (
     }
   }
 
-  return byIndex(found.values(), 4);
+  // One announcement the answer links is already there; the cards are for
+  // answers that go through several, or name one without its link.
+  const [only] = found.size === 1 ? found.values().toArray() : [];
+  return only !== undefined && answerFacts(answer).hasLink(only.item.url)
+    ? []
+    : byIndex(found.values(), 4);
 };
 
 const WHITESPACE = /\s+/u;
