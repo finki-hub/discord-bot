@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "croner": "^11.1.0",
     "discord-api-types": "^0.38.64",
     "discord.js": "^14.28.1",
