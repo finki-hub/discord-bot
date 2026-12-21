@@ -42,7 +42,8 @@ export const getListLinksComponent = (links: Link[], page: number) =>
     buttonId: LIST_LINKS_BUTTON_ID,
     description: componentMessageFunctions.allLinks(getCommandMention('link')),
     entries: links.map(
-      (link) => `- ${hyperlink(link.name, getNormalizedUrl(link.url))}`,
+      (link, index) =>
+        `${index + 1}. ${hyperlink(link.name, getNormalizedUrl(link.url))}`,
     ),
     entriesLabel: labels.links,
     page,
@@ -59,7 +60,9 @@ export const getListQuestionsComponent = (
     description: componentMessageFunctions.allQuestions(
       getCommandMention('faq'),
     ),
-    entries: questions.map((question) => `- ${question.name}`),
+    entries: questions.map(
+      (question, index) => `${index + 1}. ${question.name}`,
+    ),
     entriesLabel: labels.questions,
     page,
     pageSize: QUESTIONS_PER_PAGE,
