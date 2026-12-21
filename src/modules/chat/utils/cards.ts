@@ -241,10 +241,12 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
         ? variant.label
         : `${variant.label}: ${denars(variant.amount)}`,
     ),
-    `[${labels.fillPaymentOrder}](${payment.url})`,
   ].filter((line) => line !== undefined);
 
-  embed.setDescription(clip(description.join('\n'), 1_000));
+  // The order link comes after the clipped lines, so it is never cut.
+  embed.setDescription(
+    `${clip(description.join('\n'), 900)}\n[${labels.fillPaymentOrder}](${payment.url})`,
+  );
   embed.addFields({
     name: labels.payee,
     value: clip(payment.payee, FIELD_LIMIT),
