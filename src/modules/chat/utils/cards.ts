@@ -223,10 +223,19 @@ const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
   return embed;
 };
 
-const AMOUNT = new Intl.NumberFormat('mk-MK', { maximumFractionDigits: 2 });
+// "2.000,50 ден.", the same on any ICU build.
+export const denars = (amount: number): string => {
+  const [whole = '', fraction = '00'] = amount.toFixed(2).split('.', 2);
+  const groups: string[] = [];
 
-const denars = (amount: number): string =>
-  `${AMOUNT.format(amount)} ${labels.denars}`;
+  for (let end = whole.length; end > 0; end -= 3) {
+    groups.unshift(whole.slice(Math.max(0, end - 3), end));
+  }
+
+  const decimals = fraction === '00' ? '' : `,${fraction}`;
+
+  return `${groups.join('.')}${decimals} ${labels.denars}`;
+};
 
 const paymentCard = (payment: PaymentCard): EmbedBuilder => {
   const embed = card().setTitle(clip(payment.title, 256)).setURL(payment.url);
@@ -237,7 +246,7 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
     amount === undefined ? undefined : `**${amount}**`,
     payment.amountNote,
     ...(payment.variants ?? []).map((variant) =>
-      variant.amount === undefined
+      variant.amount === undefined || variant.amount === payment.amount
         ? variant.label
         : `${variant.label}: ${denars(variant.amount)}`,
     ),
