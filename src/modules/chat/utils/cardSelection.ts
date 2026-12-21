@@ -138,6 +138,24 @@ const PaymentsSchema = z.object({
   type: z.literal('payments'),
 });
 
+const ExamSessionSchema = z.object({
+  ends: DATE,
+  // The session as its schedule names it, "2026/2027 Јануари".
+  session: z.string().trim().min(1),
+  starts: DATE,
+  // The schedule, once it is published.
+  url: z
+    .string()
+    .regex(/^https:\/\/data\.finki-hub\.com\/exam-sessions\/[\da-z-]+$/u)
+    .optional()
+    .catch(undefined),
+});
+
+const ExamSessionsSchema = z.object({
+  items: entries(ExamSessionSchema),
+  type: z.literal('examSessions'),
+});
+
 // A channel on the FINKI Hub server, as its ID.
 const DISCORD_CHANNEL_REGEX =
   /^https:\/\/discord\.com\/channels\/810997107376914444\/(?<id>\d{17,20})$/u;
@@ -183,6 +201,7 @@ const WidgetSchema = z.discriminatedUnion('type', [
   AnnouncementsSchema,
   ConsultationsSchema,
   CourseSchema,
+  ExamSessionsSchema,
   PaymentsSchema,
   RoomsSchema,
   StaffSchema,
@@ -193,6 +212,7 @@ export type AnnouncementCard = z.infer<
 >['items'][number] & { board: string };
 export type ConsultationSlot = z.infer<typeof SlotSchema>;
 export type Course = z.infer<typeof CourseSchema>;
+export type ExamSession = z.infer<typeof ExamSessionSchema>;
 export type PaymentCard = z.infer<typeof PaymentSchema> & { payee: string };
 export type Person = {
   name: string;
@@ -662,4 +682,83 @@ export const selectPayments = (
   }
 
   return byIndex(found.values(), 3);
+};
+
+const MONTHS = [
+  'јануари',
+  'февруари',
+  'март',
+  'април',
+  'мај',
+  'јуни',
+  'јули',
+  'август',
+  'септември',
+  'октомври',
+  'ноември',
+  'декември',
+] as const;
+const NUMERIC_DATE =
+  /(?<!\d)(?<day>\d{1,2})\.\s?(?<month>\d{1,2})\.(?:\s?(?<year>\d{4})(?!\d))?/gu;
+const WRITTEN_DATE =
+  /(?<!\d)(?<day>\d{1,2})\.?\s+(?<name>јануари|февруари|март|април|мај|јуни|јули|август|септември|октомври|ноември|декември)(?:\s(?<year>\d{4})(?!\d))?/giu;
+
+type AnswerDate = { day: string; index: number; year: string | undefined };
+
+// Every date the answer writes as 18.1.2027, 18.01. or 18 јануари, its day as
+// "18.1".
+const answerDates = (answer: string): AnswerDate[] => [
+  ...answer.matchAll(NUMERIC_DATE).map(({ groups, index }) => ({
+    day: `${Number(groups?.['day'])}.${Number(groups?.['month'])}`,
+    index,
+    year: groups?.['year'],
+  })),
+  ...answer.matchAll(WRITTEN_DATE).map(({ groups, index }) => {
+    const name = groups?.['name']?.toLocaleLowerCase('mk');
+    const month = MONTHS.findIndex((candidate) => candidate === name);
+    return {
+      day: `${Number(groups?.['day'])}.${month + 1}`,
+      index,
+      year: groups?.['year'],
+    };
+  }),
+];
+
+// The sessions whose first or last day the answer gives, in its order. A date
+// of another year is another session's, so an answer about a past one gets no
+// card of a coming one.
+export const selectExamSessions = (
+  widgets: readonly Widget[],
+  answer: string,
+): ExamSession[] => {
+  const dates = answerDates(answer);
+  const firstMention = (isoDate: string): number[] => {
+    const [year, month, day] = isoDate.split('-').map(Number);
+    const wanted = `${String(day)}.${String(month)}`;
+
+    return dates
+      .filter(
+        (date) =>
+          date.day === wanted &&
+          (date.year === undefined || date.year === String(year)),
+      )
+      .map(({ index }) => index);
+  };
+  const found = new Map<string, { index: number; item: ExamSession }>();
+
+  for (const widget of widgets) {
+    if (widget.type !== 'examSessions') {
+      continue;
+    }
+
+    for (const item of widget.items) {
+      const indexes = [item.starts, item.ends].flatMap(firstMention);
+
+      if (indexes.length > 0) {
+        found.set(item.session, { index: Math.min(...indexes), item });
+      }
+    }
+  }
+
+  return byIndex(found.values(), 2);
 };
