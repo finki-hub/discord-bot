@@ -1,15 +1,14 @@
 import {
   type ChatInputCommandInteraction,
+  MessageFlags,
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { getMentionComponent } from '@/common/components/mention.js';
+import { getSessionComponent } from '@/modules/session/components/components.js';
 import { getSessions } from '@/modules/session/utils/data.js';
 import { getClosestSession } from '@/modules/session/utils/search.js';
-import {
-  commandDescriptions,
-  commandErrors,
-  commandResponseFunctions,
-} from '@/translations/commands.js';
+import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
 export const name = 'session';
 
@@ -43,13 +42,11 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     return;
   }
 
-  const fileUrl = information[1];
-
-  const content = user
-    ? `${commandResponseFunctions.commandFor(user.id)}\n${fileUrl}`
-    : fileUrl;
-
   await interaction.editReply({
-    content,
+    components: [
+      ...(user ? [getMentionComponent(user)] : []),
+      getSessionComponent(...information),
+    ],
+    flags: MessageFlags.IsComponentsV2,
   });
 };

@@ -2,14 +2,14 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ContainerBuilder,
   heading,
   HeadingLevel,
-  SeparatorSpacingSize,
+  subtext,
 } from 'discord.js';
 
 import type { PaginationComponentData } from '@/common/types/PaginationComponentData.js';
 
+import { createCard, sectionDivider } from '@/common/components/card.js';
 import { MAX_ACTION_ROW_BUTTONS } from '@/common/utils/limits.js';
 import { paginationStringFunctions } from '@/translations/pagination.js';
 
@@ -46,36 +46,6 @@ const buildPageButtons = (
     ),
   );
 
-const addEntries = (
-  containerBuilder: ContainerBuilder,
-  paginatedEntries: string[],
-  description: string | undefined,
-) => {
-  if (paginatedEntries.length === 0) {
-    return;
-  }
-
-  if (description !== undefined) {
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(description),
-    );
-  }
-
-  containerBuilder.addSeparatorComponents((separator) =>
-    separator.setDivider(false),
-  );
-
-  for (const entry of paginatedEntries) {
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(entry),
-    );
-  }
-
-  containerBuilder.addSeparatorComponents((separator) =>
-    separator.setSpacing(SeparatorSpacingSize.Large),
-  );
-};
-
 export const getPaginationComponent = ({
   buttonId,
   description,
@@ -88,15 +58,20 @@ export const getPaginationComponent = ({
   const totalPages = Math.ceil(entries.length / pageSize);
   const currentPage = Math.max(0, Math.min(page, totalPages - 1));
 
-  const containerBuilder = new ContainerBuilder();
+  const containerBuilder = createCard();
 
   containerBuilder
     .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(heading(title, HeadingLevel.Two)),
+      textDisplay.setContent(
+        [
+          heading(title, HeadingLevel.Two),
+          ...(description === undefined || entries.length === 0
+            ? []
+            : [description]),
+        ].join('\n'),
+      ),
     )
-    .addSeparatorComponents((separator) =>
-      separator.setSpacing(SeparatorSpacingSize.Large),
-    );
+    .addSeparatorComponents(sectionDivider());
 
   const paginatedEntries = entries.slice(
     pageSize * currentPage,
@@ -111,24 +86,28 @@ export const getPaginationComponent = ({
     return containerBuilder;
   }
 
-  addEntries(containerBuilder, paginatedEntries, description);
+  containerBuilder
+    .addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(paginatedEntries.join('\n')),
+    )
+    .addSeparatorComponents(sectionDivider());
 
   if (totalPages > 1) {
-    containerBuilder
-      .addActionRowComponents(
-        buildPageButtons(buttonId, currentPage, totalPages),
-      )
-      .addSeparatorComponents((separator) => separator.setDivider(false));
+    containerBuilder.addActionRowComponents(
+      buildPageButtons(buttonId, currentPage, totalPages),
+    );
   }
 
   containerBuilder.addTextDisplayComponents((textDisplay) =>
     textDisplay.setContent(
-      paginationStringFunctions.footer({
-        label: entriesLabel,
-        page: currentPage + 1,
-        pages: Math.max(1, totalPages),
-        total: entries.length,
-      }),
+      subtext(
+        paginationStringFunctions.footer({
+          label: entriesLabel,
+          page: currentPage + 1,
+          pages: Math.max(1, totalPages),
+          total: entries.length,
+        }),
+      ),
     ),
   );
 

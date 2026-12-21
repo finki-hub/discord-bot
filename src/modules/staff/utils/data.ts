@@ -13,6 +13,7 @@ const STAFF_FIELDS = [
   'courses',
   'email',
   'name',
+  'photo',
   'position',
   'profile',
   'title',

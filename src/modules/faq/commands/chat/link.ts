@@ -4,13 +4,10 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { getNormalizedUrl } from '@/modules/faq/utils/links.js';
+import { getMentionComponent } from '@/common/components/mention.js';
+import { getLinkComponent } from '@/modules/faq/components/components.js';
 import { getClosestLink } from '@/modules/faq/utils/search.js';
-import {
-  commandDescriptions,
-  commandErrors,
-  commandResponseFunctions,
-} from '@/translations/commands.js';
+import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
 export const name = 'link';
 
@@ -45,12 +42,11 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     return;
   }
 
-  const normalizedUrl = getNormalizedUrl(link.url);
-
   await interaction.editReply({
-    content: user
-      ? `${commandResponseFunctions.commandFor(user.id)}\n${normalizedUrl}`
-      : normalizedUrl,
-    flags: MessageFlags.SuppressEmbeds,
+    components: [
+      ...(user ? [getMentionComponent(user)] : []),
+      getLinkComponent(link),
+    ],
+    flags: MessageFlags.IsComponentsV2,
   });
 };

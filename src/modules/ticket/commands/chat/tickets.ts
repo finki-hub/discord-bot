@@ -4,19 +4,16 @@ import {
   MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
-  TextDisplayBuilder,
 } from 'discord.js';
 
 import { Role } from '@/common/schemas/Role.js';
-import { truncateComponentText } from '@/common/utils/limits.js';
 import { getTicketingProperty } from '@/configuration/bot/index.js';
-import { getTicketCreateComponents } from '@/modules/ticket/components/components.js';
+import { getTicketPanelComponent } from '@/modules/ticket/components/components.js';
 import {
   commandDescriptions,
   commandErrors,
   commandResponses,
 } from '@/translations/commands.js';
-import { ticketMessageFunctions } from '@/translations/tickets.js';
 
 export const name = 'tickets';
 
@@ -66,23 +63,9 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     return;
   }
 
-  const ticketList = tickets
-    .map((ticket) => {
-      const prefix = `- ${ticket.name}`;
-      return ticket.description ? `${prefix}: ${ticket.description}` : prefix;
-    })
-    .join('\n');
-
   await targetChannel.send({
     allowedMentions: { parse: [] },
-    components: [
-      new TextDisplayBuilder().setContent(
-        truncateComponentText(
-          ticketMessageFunctions.ticketSendMessage(ticketList),
-        ),
-      ),
-      ...getTicketCreateComponents(tickets),
-    ],
+    components: [getTicketPanelComponent(tickets)],
     flags: MessageFlags.IsComponentsV2,
   });
 

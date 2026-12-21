@@ -8,11 +8,16 @@ import {
   TextInputStyle,
 } from 'discord.js';
 
-import { truncateButtonLabel } from '@/common/utils/limits.js';
+import { createCard, sectionDivider } from '@/common/components/card.js';
+import {
+  truncateButtonLabel,
+  truncateComponentText,
+} from '@/common/utils/limits.js';
 import { MAX_THREAD_NAME_LENGTH } from '@/modules/ticket/utils/constants.js';
 import { ticketCreateComponents } from '@/translations/components.js';
 import { emojis } from '@/translations/emojis.js';
 import { labels } from '@/translations/labels.js';
+import { ticketMessageFunctions } from '@/translations/tickets.js';
 
 import { type Ticket } from '../schemas/Ticket.js';
 
@@ -39,9 +44,15 @@ const buildTicketCreateButtons = (
 
     const button = new ButtonBuilder()
       .setCustomId(`ticketCreate:${ticketType.id}`)
-      .setLabel(truncateButtonLabel(`${index + 1} ${ticketType.name}`))
-      .setStyle(ButtonStyle.Success)
-      .setEmoji(emojis[(index + 1).toString()] ?? '🔒');
+      .setStyle(ButtonStyle.Secondary);
+    const emoji = emojis[(index + 1).toString()];
+
+    // The number matches the panel's list; past 10 there is no emoji for it.
+    if (emoji === undefined) {
+      button.setLabel(truncateButtonLabel(`${index + 1}. ${ticketType.name}`));
+    } else {
+      button.setLabel(truncateButtonLabel(ticketType.name)).setEmoji(emoji);
+    }
 
     buttons.push(button);
   }
@@ -63,6 +74,26 @@ export const getTicketCreateComponents = (ticketTypes: Ticket[]) => {
   }
 
   return components;
+};
+
+export const getTicketPanelComponent = (ticketTypes: Ticket[]) => {
+  const ticketList = ticketTypes
+    .map(({ description, name }, index) => {
+      const prefix = `${index + 1}. **${name}**`;
+      return description ? `${prefix}: ${description}` : prefix;
+    })
+    .join('\n');
+
+  return createCard()
+    .addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(
+        truncateComponentText(
+          ticketMessageFunctions.ticketSendMessage(ticketList),
+        ),
+      ),
+    )
+    .addSeparatorComponents(sectionDivider())
+    .addActionRowComponents(getTicketCreateComponents(ticketTypes));
 };
 
 export const getTicketCreateModal = (ticketTypeId: string) =>

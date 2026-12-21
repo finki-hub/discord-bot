@@ -1,4 +1,4 @@
-import { heading, HeadingLevel, hyperlink } from 'discord.js';
+import { hyperlink, subtext } from 'discord.js';
 
 import type { Link } from '@/modules/faq/schemas/Link.js';
 import type { Question } from '@/modules/faq/schemas/Question.js';
@@ -29,7 +29,7 @@ export const getListCommandsComponent = (commands: string[], page: number) =>
     description: componentMessages.allCommands,
     entries: commands.map(
       (command) =>
-        `${getCommandMention(command)}\n${commandDescriptions[command as keyof typeof commandDescriptions]}`,
+        `${getCommandMention(command)}\n${subtext(commandDescriptions[command as keyof typeof commandDescriptions])}`,
     ),
     entriesLabel: labels.commands,
     page,
@@ -41,11 +41,8 @@ export const getListLinksComponent = (links: Link[], page: number) =>
   getPaginationComponent({
     buttonId: LIST_LINKS_BUTTON_ID,
     description: componentMessageFunctions.allLinks(getCommandMention('link')),
-    entries: links.map((link) =>
-      heading(
-        hyperlink(link.name, getNormalizedUrl(link.url)),
-        HeadingLevel.Three,
-      ),
+    entries: links.map(
+      (link) => `- ${hyperlink(link.name, getNormalizedUrl(link.url))}`,
     ),
     entriesLabel: labels.links,
     page,
@@ -62,9 +59,7 @@ export const getListQuestionsComponent = (
     description: componentMessageFunctions.allQuestions(
       getCommandMention('faq'),
     ),
-    entries: questions.map((question) =>
-      heading(question.name, HeadingLevel.Three),
-    ),
+    entries: questions.map((question) => `- ${question.name}`),
     entriesLabel: labels.questions,
     page,
     pageSize: QUESTIONS_PER_PAGE,

@@ -23,6 +23,14 @@ const textOf = (
   extras: Parameters<typeof getCourseComponent>[1] = {},
 ) => JSON.stringify(getCourseComponent(course, extras).toJSON());
 
+const enrolmentYears = (count: number) =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [
+      `${2_026 - index}/${2_027 - index}`,
+      '10',
+    ]),
+  );
+
 describe('the course card', () => {
   test("shows a master's course's accreditations from its study programs", () => {
     const text = textOf(courseOf({ cycle: 'second' }), {
@@ -122,7 +130,7 @@ describe('the course card', () => {
     expect(programLines(course, '2023')).toEqual([]);
   });
 
-  test('shows the facts on one line, a different name and the status last', () => {
+  test('shows the facts on one line, a different name and the status beside the heading', () => {
     const lines = JSON.parse(
       textOf(
         courseOf({
@@ -133,7 +141,12 @@ describe('the course card', () => {
           '2023-semester': '5',
         }),
       ),
-    ) as { components: Array<{ content?: string }> };
+    ) as {
+      components: Array<{
+        components?: Array<{ content?: string }>;
+        content?: string;
+      }>;
+    };
     const section = lines.components
       .map(({ content = '' }) => content)
       .find((content) => content.includes('F23L3W055'))
@@ -142,8 +155,14 @@ describe('the course card', () => {
     expect(section).toEqual([
       `**${labels.name}:** Наука за податоци`,
       `**${labels.code}:** F23L3W055  •  **${labels.semester}:** 5  •  **${labels.credits}:** 6`,
-      `**${labels.status}:** :white_check_mark: ${labels.active}`,
     ]);
+    expect(
+      lines.components.flatMap(({ components = [] }) =>
+        components.map(({ content }) => content),
+      ),
+    ).toContain(
+      `### ${labels.accreditation} 2023\n**${labels.status}:** :white_check_mark: ${labels.active}`,
+    );
   });
 
   test('leaves out the years before the course had students', () => {
@@ -159,6 +178,17 @@ describe('the course card', () => {
       '2012/2013',
       '2011/2012',
     ]);
+  });
+
+  test('lists the six latest years of enrolment and says so', () => {
+    const long = textOf(courseOf(enrolmentYears(7)));
+
+    expect(long).toContain('2021/2022');
+    expect(long).not.toContain('2020/2021');
+    expect(long).toContain(labels.latestYears);
+    expect(textOf(courseOf(enrolmentYears(6)))).not.toContain(
+      labels.latestYears,
+    );
   });
 
   test('falls back to the flag without dates', () => {
