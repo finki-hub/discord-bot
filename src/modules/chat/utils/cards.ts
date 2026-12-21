@@ -112,6 +112,13 @@ const personCard = ({ name, readAt, slots, staff }: Person): EmbedBuilder => {
   if (staff?.email !== undefined) {
     embed.addFields({ inline: true, name: labels.email, value: staff.email });
   }
+  if (staff?.timetable !== undefined) {
+    embed.addFields({
+      inline: true,
+      name: labels.timetable,
+      value: `[${labels.classes}](${staff.timetable})`,
+    });
+  }
   if (slots.length > 0) {
     embed.addFields({
       name: labels.consultations,
@@ -225,6 +232,12 @@ const roomCard = (room: Room): EmbedBuilder => {
     room.capacity === undefined ? undefined : String(room.capacity),
   );
   inline(labels.type, room.kind);
+  inline(
+    labels.timetable,
+    room.timetable === undefined
+      ? undefined
+      : `[${labels.classes}](${room.timetable})`,
+  );
 
   return embed;
 };

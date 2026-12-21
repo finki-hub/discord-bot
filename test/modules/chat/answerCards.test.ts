@@ -17,6 +17,8 @@ const staff = {
   photo: 'https://finki.ukim.mk/wp-content/uploads/boban.jpg',
   position: 'Вонреден професор',
   profile: 'https://finki.ukim.mk/staff/boban-joksimoski',
+  timetable:
+    'https://timetables.finki-hub.com/?view=teacher&entity=%D0%91%D0%BE%D0%B1%D0%B0%D0%BD',
   type: 'staff',
 };
 
@@ -68,6 +70,11 @@ describe('answer cards', () => {
     expect(card?.fields).toStrictEqual([
       { inline: true, name: 'Кабинет', value: '225' },
       { inline: true, name: 'Електронска пошта', value: staff.email },
+      {
+        inline: true,
+        name: 'Распоред',
+        value: `[Часови](${staff.timetable})`,
+      },
       {
         name: 'Консултации',
         value: '**четврток 3.12.** 12:00–14:00 · Б2.2',
@@ -156,6 +163,47 @@ describe('answer cards', () => {
     );
 
     expect(foreign?.fields?.map((field) => field.name)).not.toContain('Снимки');
+  });
+
+  test('links the person’s and the room’s classes on the timetables site', () => {
+    const [person] = embedsOf([staff], 'Јоксимоски е во 225.');
+
+    expect(person?.fields).toContainEqual({
+      inline: true,
+      name: 'Распоред',
+      value: `[Часови](${staff.timetable})`,
+    });
+
+    const [room] = embedsOf(
+      [
+        {
+          rooms: [
+            {
+              name: '223',
+              timetable: 'https://evil.example/?view=classroom&entity=223',
+            },
+          ],
+          type: 'rooms',
+        },
+      ],
+      'Часот е во 223.',
+    );
+
+    expect(room?.title).toBe('223');
+    expect(room?.fields ?? []).toHaveLength(0);
+
+    const roomPage =
+      'https://timetables.finki-hub.com/?view=classroom&entity=223';
+    const [linked] = embedsOf(
+      [{ rooms: [{ name: '223', timetable: roomPage }], type: 'rooms' }],
+      'Часот е во 223.',
+    );
+
+    expect(linked?.fields).toContainEqual({
+      inline: true,
+      name: 'Распоред',
+      value: `[Часови](${roomPage})`,
+    });
   });
 
   test('shows only the announcements the answer links or names', () => {
