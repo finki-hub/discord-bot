@@ -24,6 +24,14 @@ const FINKI_LINK = z.url({
 });
 const FINKI_URL = FINKI_LINK.optional().catch(undefined);
 const TEXT = z.string().trim().min(1).optional().catch(undefined);
+// A person's or room's classes on the timetables site.
+const TIMETABLE_PAGE = z
+  .string()
+  .regex(
+    /^https:\/\/timetables\.finki-hub\.com\/\?view=(?:classroom|teacher)&entity=[\w%.~-]+$/u,
+  )
+  .optional()
+  .catch(undefined);
 const NAMES = z.array(z.string()).optional().catch(undefined);
 
 // A list keeps the entries that check out, so one bad entry does not drop the
@@ -79,6 +87,7 @@ const StaffSchema = z.object({
   photo: FINKI_URL,
   position: TEXT,
   profile: FINKI_URL,
+  timetable: TIMETABLE_PAGE,
   title: TEXT,
   type: z.literal('staff'),
 });
@@ -91,6 +100,7 @@ const RoomSchema = z.object({
   floor: TEXT,
   kind: TEXT,
   name: z.string().trim().min(1),
+  timetable: TIMETABLE_PAGE,
 });
 
 const RoomsSchema = z.object({
