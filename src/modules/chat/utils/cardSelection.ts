@@ -110,6 +110,34 @@ const RoomsSchema = z.object({
   type: z.literal('rooms'),
 });
 
+const PAYMENT_CODE = z.string().regex(/^[\dA-Z]{2,8}$/u);
+const AMOUNT = z.number().positive().optional().catch(undefined);
+
+const PaymentSchema = z.object({
+  account: TEXT,
+  amount: AMOUNT,
+  amountNote: TEXT,
+  perItem: TEXT,
+  programme: PAYMENT_CODE.optional().catch(undefined),
+  purposeCode: TEXT,
+  revenueCode: PAYMENT_CODE,
+  title: z.string().trim().min(1),
+  // The fee's page on payments.finki-hub.com, which fills in the order.
+  url: z.string().regex(/^https:\/\/payments\.finki-hub\.com\/[\da-z-]+\/$/u),
+  variants: entries(
+    z.object({ amount: AMOUNT, label: z.string().trim().min(1) }),
+  )
+    .optional()
+    .catch(undefined),
+  when: TEXT,
+});
+
+const PaymentsSchema = z.object({
+  items: entries(PaymentSchema),
+  payee: z.string().trim().min(1),
+  type: z.literal('payments'),
+});
+
 // A channel on the FINKI Hub server, as its ID.
 const DISCORD_CHANNEL_REGEX =
   /^https:\/\/discord\.com\/channels\/810997107376914444\/(?<id>\d{17,20})$/u;
@@ -155,6 +183,7 @@ const WidgetSchema = z.discriminatedUnion('type', [
   AnnouncementsSchema,
   ConsultationsSchema,
   CourseSchema,
+  PaymentsSchema,
   RoomsSchema,
   StaffSchema,
 ]);
@@ -164,6 +193,7 @@ export type AnnouncementCard = z.infer<
 >['items'][number] & { board: string };
 export type ConsultationSlot = z.infer<typeof SlotSchema>;
 export type Course = z.infer<typeof CourseSchema>;
+export type PaymentCard = z.infer<typeof PaymentSchema> & { payee: string };
 export type Person = {
   name: string;
   readAt?: string;
@@ -566,4 +596,70 @@ export const selectCourses = (
   }
 
   return byIndex(found, 2);
+};
+
+const STEM_LENGTH = 5;
+const MIN_NAME_WORD = 3;
+
+const wordStartIndex = (haystack: string, stem: string): number => {
+  for (
+    let index = haystack.indexOf(stem);
+    index !== -1;
+    index = haystack.indexOf(stem, index + 1)
+  ) {
+    if (index === 0 || !WORD_CHAR.test(haystack.charAt(index - 1))) {
+      return index;
+    }
+  }
+
+  return -1;
+};
+
+// Where the answer names the fee, its words inflected as they may be:
+// "мирувањето на студиите" names "Мирување на студиите". Every word of three
+// letters or more must start a word of the answer.
+const paymentNameIndex = (answer: string, name: string): number => {
+  const haystack = answer.toLocaleLowerCase('mk');
+  const indexes = name
+    .toLocaleLowerCase('mk')
+    .split(WHITESPACE)
+    .filter((word) => word.length >= MIN_NAME_WORD)
+    .map((word) => wordStartIndex(haystack, word.slice(0, STEM_LENGTH)));
+
+  return indexes.length === 0 || indexes.includes(-1)
+    ? -1
+    : Math.min(...indexes);
+};
+
+// The fees the answer names, by their title or one of their variants, as on
+// the web chat.
+export const selectPayments = (
+  widgets: readonly Widget[],
+  answer: string,
+): PaymentCard[] => {
+  const found = new Map<string, { index: number; item: PaymentCard }>();
+
+  for (const widget of widgets) {
+    if (widget.type !== 'payments') {
+      continue;
+    }
+
+    for (const payment of widget.items) {
+      const index = firstOf(
+        [
+          payment.title,
+          ...(payment.variants ?? []).map((variant) => variant.label),
+        ].map((name) => paymentNameIndex(answer, name)),
+      );
+
+      if (index !== -1 && !found.has(payment.url)) {
+        found.set(payment.url, {
+          index,
+          item: { ...payment, payee: widget.payee },
+        });
+      }
+    }
+  }
+
+  return byIndex(found.values(), 3);
 };

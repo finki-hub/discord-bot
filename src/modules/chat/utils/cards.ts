@@ -17,10 +17,12 @@ import {
   type ConsultationSlot,
   type Course,
   parseWidgets,
+  type PaymentCard,
   type Person,
   type Room,
   selectAnnouncements,
   selectCourses,
+  selectPayments,
   selectPeople,
   selectRooms,
 } from './cardSelection.js';
@@ -221,6 +223,43 @@ const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
   return embed;
 };
 
+const AMOUNT = new Intl.NumberFormat('mk-MK', { maximumFractionDigits: 2 });
+
+const denars = (amount: number): string =>
+  `${AMOUNT.format(amount)} ${labels.denars}`;
+
+const paymentCard = (payment: PaymentCard): EmbedBuilder => {
+  const embed = card().setTitle(clip(payment.title, 256)).setURL(payment.url);
+  const amount =
+    payment.perItem ??
+    (payment.amount === undefined ? undefined : denars(payment.amount));
+  const description = [
+    amount === undefined ? undefined : `**${amount}**`,
+    payment.amountNote,
+    ...(payment.variants ?? []).map((variant) =>
+      variant.amount === undefined
+        ? variant.label
+        : `${variant.label}: ${denars(variant.amount)}`,
+    ),
+  ].filter((line) => line !== undefined);
+
+  // The order link comes after the clipped lines, so it is never cut.
+  embed.setDescription(
+    `${clip(description.join('\n'), 900)}\n[${labels.fillPaymentOrder}](${payment.url})`,
+  );
+  embed.addFields({
+    name: labels.payee,
+    value: clip(payment.payee, FIELD_LIMIT),
+  });
+  addInline(embed, labels.budgetAccount, payment.account);
+  addInline(embed, labels.revenueCode, payment.revenueCode);
+  addInline(embed, labels.programme, payment.programme);
+  addInline(embed, labels.purposeCode, payment.purposeCode);
+  addInline(embed, labels.paidWhen, payment.when);
+
+  return embed;
+};
+
 const roomCard = (room: Room, facts: AnswerFacts): EmbedBuilder => {
   const embed = card().setTitle(clip(room.name, 256));
   const inline = (name: string, value: string | undefined) => {
@@ -300,6 +339,7 @@ export const answerCards = (
     ...selectPeople(checked, context).map((person) =>
       personCard(person, facts),
     ),
+    ...selectPayments(checked, context.answer).map(paymentCard),
     ...selectRooms(checked, context.answer).map((room) =>
       roomCard(room, facts),
     ),
