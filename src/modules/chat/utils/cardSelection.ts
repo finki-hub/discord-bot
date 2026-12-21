@@ -698,36 +698,53 @@ const MONTHS = [
   'ноември',
   'декември',
 ] as const;
-const NUMERIC_DATE = /(?<!\d)(?<day>\d{1,2})\.\s?(?<month>\d{1,2})\./gu;
+const NUMERIC_DATE =
+  /(?<!\d)(?<day>\d{1,2})\.\s?(?<month>\d{1,2})\.(?:\s?(?<year>\d{4})(?!\d))?/gu;
 const WRITTEN_DATE =
-  /(?<!\d)(?<day>\d{1,2})\.?\s+(?<name>јануари|февруари|март|април|мај|јуни|јули|август|септември|октомври|ноември|декември)/giu;
+  /(?<!\d)(?<day>\d{1,2})\.?\s+(?<name>јануари|февруари|март|април|мај|јуни|јули|август|септември|октомври|ноември|декември)(?:\s(?<year>\d{4})(?!\d))?/giu;
 
-// Every day the answer writes as 18.1.2027, 18.01. or 18 јануари, as "18.1".
-const answerDays = (answer: string): Set<string> =>
-  new Set([
-    ...answer
-      .matchAll(NUMERIC_DATE)
-      .map(
-        ({ groups }) =>
-          `${Number(groups?.['day'])}.${Number(groups?.['month'])}`,
-      ),
-    ...answer.matchAll(WRITTEN_DATE).map(({ groups }) => {
-      const name = groups?.['name']?.toLocaleLowerCase('mk');
-      return `${Number(groups?.['day'])}.${MONTHS.findIndex((month) => month === name) + 1}`;
-    }),
-  ]);
+type AnswerDate = { day: string; index: number; year: string | undefined };
 
-// The sessions whose first or last day the answer gives, as on the web chat.
+// Every date the answer writes as 18.1.2027, 18.01. or 18 јануари, its day as
+// "18.1".
+const answerDates = (answer: string): AnswerDate[] => [
+  ...answer.matchAll(NUMERIC_DATE).map(({ groups, index }) => ({
+    day: `${Number(groups?.['day'])}.${Number(groups?.['month'])}`,
+    index,
+    year: groups?.['year'],
+  })),
+  ...answer.matchAll(WRITTEN_DATE).map(({ groups, index }) => {
+    const name = groups?.['name']?.toLocaleLowerCase('mk');
+    const month = MONTHS.findIndex((candidate) => candidate === name);
+    return {
+      day: `${Number(groups?.['day'])}.${month + 1}`,
+      index,
+      year: groups?.['year'],
+    };
+  }),
+];
+
+// The sessions whose first or last day the answer gives, in its order. A date
+// of another year is another session's, so an answer about a past one gets no
+// card of a coming one.
 export const selectExamSessions = (
   widgets: readonly Widget[],
   answer: string,
 ): ExamSession[] => {
-  const days = answerDays(answer);
-  const mentioned = (isoDate: string): boolean => {
-    const [, month = 0, day = 0] = isoDate.split('-').map(Number);
-    return answer.includes(isoDate) || days.has(`${day}.${month}`);
+  const dates = answerDates(answer);
+  const firstMention = (isoDate: string): number[] => {
+    const [year, month, day] = isoDate.split('-').map(Number);
+    const wanted = `${String(day)}.${String(month)}`;
+
+    return dates
+      .filter(
+        (date) =>
+          date.day === wanted &&
+          (date.year === undefined || date.year === String(year)),
+      )
+      .map(({ index }) => index);
   };
-  const found = new Map<string, ExamSession>();
+  const found = new Map<string, { index: number; item: ExamSession }>();
 
   for (const widget of widgets) {
     if (widget.type !== 'examSessions') {
@@ -735,11 +752,13 @@ export const selectExamSessions = (
     }
 
     for (const item of widget.items) {
-      if (mentioned(item.starts) || mentioned(item.ends)) {
-        found.set(item.session, item);
+      const indexes = [item.starts, item.ends].flatMap(firstMention);
+
+      if (indexes.length > 0) {
+        found.set(item.session, { index: Math.min(...indexes), item });
       }
     }
   }
 
-  return found.values().take(2).toArray();
+  return byIndex(found.values(), 2);
 };

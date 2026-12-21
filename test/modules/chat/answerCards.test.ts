@@ -389,7 +389,7 @@ describe('payment cards', () => {
     expect(june?.url).toBe(examSessions.items[1]?.url);
     expect(june?.description).toContain('[Распоред на испитите]');
     expect(
-      embedsOf([examSessions], 'Распоредот за 2025/2026 е објавен.'),
+      embedsOf([examSessions], 'Минатата сесија траеше до 12.02.2026.'),
     ).toHaveLength(0);
   });
 });
