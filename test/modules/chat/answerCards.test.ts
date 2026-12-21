@@ -191,6 +191,19 @@ describe('answer cards', () => {
 
     expect(room?.title).toBe('223');
     expect(room?.fields ?? []).toHaveLength(0);
+
+    const roomPage =
+      'https://timetables.finki-hub.com/?view=classroom&entity=223';
+    const [linked] = embedsOf(
+      [{ rooms: [{ name: '223', timetable: roomPage }], type: 'rooms' }],
+      'Часот е во 223.',
+    );
+
+    expect(linked?.fields).toContainEqual({
+      inline: true,
+      name: 'Распоред',
+      value: `[Часови](${roomPage})`,
+    });
   });
 
   test('shows only the announcements the answer links or names', () => {
