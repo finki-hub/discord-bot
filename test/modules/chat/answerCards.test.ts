@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import {
   answerCards,
+  denars,
   showCards,
   wrapLinks,
 } from '@/modules/chat/utils/cards.js';
@@ -306,6 +307,11 @@ const answerMessage = (content: string) => {
 };
 
 describe('payment cards', () => {
+  test('writes amounts the Macedonian way', () => {
+    expect(denars(2_000)).toBe('2.000 ден.');
+    expect(denars(1_234_567.5)).toBe('1.234.567,50 ден.');
+  });
+
   const payments = {
     items: [
       {
