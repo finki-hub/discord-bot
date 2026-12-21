@@ -20,7 +20,10 @@ import { CourseSchema } from '@/modules/course/schemas/Course.js';
 import { getQuestionComponent } from '@/modules/faq/components/components.js';
 import { getButtonLinks } from '@/modules/faq/utils/links.js';
 import { getStaffComponent } from '@/modules/staff/components/components.js';
-import { getTicketCreateComponents } from '@/modules/ticket/components/components.js';
+import {
+  getTicketCreateComponents,
+  getTicketPanelComponent,
+} from '@/modules/ticket/components/components.js';
 
 type Json = { components?: Json[]; custom_id?: string; label?: string };
 
@@ -177,6 +180,9 @@ describe('link and ticket buttons', () => {
     })) as Ticket[];
     const rows = getTicketCreateComponents(tickets).map((row) => row.toJSON());
 
+    expect(
+      componentCount(jsonOf(getTicketPanelComponent(tickets))),
+    ).toBeLessThanOrEqual(40);
     expect(rows).toHaveLength(5);
     expect(
       rows

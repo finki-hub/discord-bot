@@ -1,75 +1,74 @@
 import {
+  ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ContainerBuilder,
   heading,
   HeadingLevel,
-  SeparatorSpacingSize,
+  subtext,
 } from 'discord.js';
 
+import {
+  createCard,
+  FACT_SEPARATOR,
+  sectionDivider,
+} from '@/common/components/card.js';
 import { labels } from '@/translations/labels.js';
 
 import { type Room } from '../schemas/Room.js';
 
-export const getRoomComponent = (information: Room) => {
-  const containerBuilder = new ContainerBuilder();
+const floorText = (floor: string) =>
+  floor === '0' ? labels.groundFloor : `${labels.floor} ${floor}`;
 
-  containerBuilder
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        heading(
-          `${information.name} (${information.location})`,
-          HeadingLevel.Two,
-        ),
-      ),
-    )
-    .addSeparatorComponents((separator) =>
-      separator.setSpacing(SeparatorSpacingSize.Large),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`**${labels.type}** ${information.type}`),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`**${labels.location}:** ${information.location}`),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        `**${labels.floor}:** ${information.floor ?? '-'}`,
-      ),
-    )
-    .addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(
-        `**${labels.capacity}:** ${information.capacity ?? '-'}`,
-      ),
-    )
-    .addSeparatorComponents((separator) =>
-      separator.setDivider(false).setSpacing(SeparatorSpacingSize.Small),
-    );
+// `timetable`: the room's page on the timetables site, when it has classes.
+export const getRoomComponent = (information: Room, timetable?: string) => {
+  const { capacity, description, floor, location, mrbs, name, type } =
+    information;
+  const card = createCard();
 
-  const { description } = information;
+  // Rooms in different buildings share names, so the title says which one.
+  const facts = [
+    type,
+    floor === undefined ? '' : floorText(floor),
+    capacity === undefined ? '' : `${capacity} ${labels.seats}`,
+  ].filter((fact) => fact.length > 0);
+
+  card.addTextDisplayComponents((textDisplay) =>
+    textDisplay.setContent(
+      [
+        heading(`${name} (${location})`, HeadingLevel.Two),
+        ...(facts.length > 0 ? [subtext(facts.join(FACT_SEPARATOR))] : []),
+      ].join('\n'),
+    ),
+  );
 
   if (description !== undefined) {
-    containerBuilder.addTextDisplayComponents((textDisplay) =>
-      textDisplay.setContent(`**${labels.description}:**\n${description}`),
+    card.addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(description),
     );
   }
 
-  if (information.mrbs !== undefined) {
-    const mrbsUrl = information.mrbs;
-
-    containerBuilder
-      .addSeparatorComponents((separator) =>
-        separator.setSpacing(SeparatorSpacingSize.Large),
-      )
-      .addActionRowComponents((actionRow) =>
-        actionRow.addComponents(
+  const links = [
+    [labels.timetable, timetable],
+    [labels.mrbs, mrbs],
+  ] as const;
+  const buttons = links.flatMap(([label, url]) =>
+    url === undefined
+      ? []
+      : [
           new ButtonBuilder()
-            .setLabel(labels.mrbs)
-            .setURL(mrbsUrl)
+            .setLabel(label)
+            .setURL(url)
             .setStyle(ButtonStyle.Link),
-        ),
+        ],
+  );
+
+  if (buttons.length > 0) {
+    card
+      .addSeparatorComponents(sectionDivider())
+      .addActionRowComponents(
+        new ActionRowBuilder<ButtonBuilder>().addComponents(buttons),
       );
   }
 
-  return containerBuilder;
+  return card;
 };

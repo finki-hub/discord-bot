@@ -9,6 +9,8 @@ export const StaffSchema = z.object({
   courses: optionalUrl,
   email: optionalText.pipe(z.email().optional()),
   name: z.string(),
+  // Only decoration, so a bad address costs the photo and not the staff.
+  photo: optionalUrl.catch(undefined),
   position: z.string(),
   profile: optionalUrl,
   title: z.string(),

@@ -4,6 +4,7 @@ import {
   type MessageEditOptions,
 } from 'discord.js';
 
+import { CARD_COLOR } from '@/common/components/card.js';
 import { logger } from '@/common/logger/index.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { errorCategory } from '@/common/utils/safeError.js';
@@ -29,7 +30,6 @@ import {
   selectRooms,
 } from './cardSelection.js';
 
-const CARD_COLOR = 0x31_3d_9e;
 const MAX_CARDS = 6;
 // Discord allows 6000 characters across a message's embeds.
 const MAX_CARD_CHARACTERS = 5_500;
