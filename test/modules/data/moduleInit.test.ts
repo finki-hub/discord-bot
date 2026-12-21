@@ -11,6 +11,10 @@ const schedule = (name: string) => () => {
   calls.push(`${name} scheduled`);
 };
 
+vi.mock('@/modules/calendar/utils/data.js', () => ({
+  reloadCalendar: failingLoad('calendar'),
+  startPeriodicReload: schedule('calendar'),
+}));
 vi.mock('@/modules/course/utils/data.js', () => ({
   reloadCourses: failingLoad('courses'),
   startPeriodicReload: schedule('courses'),
@@ -32,6 +36,7 @@ vi.mock('@/modules/staff/utils/data.js', () => ({
   startPeriodicReload: schedule('staff'),
 }));
 
+const { init: initCalendar } = await import('@/modules/calendar/index.js');
 const { init: initCourse } = await import('@/modules/course/index.js');
 const { init: initMisc } = await import('@/modules/misc/index.js');
 const { init: initRoom } = await import('@/modules/room/index.js');
@@ -44,6 +49,7 @@ describe('data module init', () => {
   });
 
   test.each([
+    ['calendar', initCalendar],
     ['courses', initCourse],
     ['quotes', initMisc],
     ['rooms', initRoom],
