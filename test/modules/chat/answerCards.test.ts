@@ -127,11 +127,27 @@ describe('answer cards', () => {
 
     expect(card?.title).toBe('Оперативни системи (ОС)');
     expect(card?.url).toBe('https://courses.finki-hub.com/?course=F23L2S017');
-    expect(card?.fields?.slice(0, 3)).toStrictEqual([
+    // The answer gives the credits, so the card leaves them out.
+    expect(card?.fields?.slice(0, 2)).toStrictEqual([
       { inline: true, name: 'Код', value: 'F23L2S017' },
       { inline: true, name: 'Семестар', value: '4 (летен)' },
-      { inline: true, name: 'Кредити', value: '6 ЕКТС' },
     ]);
+    expect(card?.fields?.map((field) => field.name)).not.toContain('Кредити');
+
+    const both = embedsOf(
+      [
+        course,
+        {
+          ...course,
+          abbreviation: 'БП',
+          code: 'F23L2W002',
+          name: 'Бази на податоци',
+        },
+      ],
+      'ОС и БП носат по 6 кредити.',
+    );
+
+    expect(both[0]?.fields?.map((field) => field.name)).toContain('Кредити');
     expect(embedsOf([course], 'Види ос.')).toHaveLength(0);
 
     const [codeless] = embedsOf(
@@ -207,36 +223,42 @@ describe('answer cards', () => {
   });
 
   test('shows only the announcements the answer links or names', () => {
+    const board = [
+      {
+        board: 'огласи',
+        items: [
+          {
+            id: 2_177,
+            title: 'Распоред за испити',
+            url: 'https://finki.ukim.mk/?p=2177',
+          },
+          {
+            id: 1,
+            title: 'Лажен оглас',
+            url: 'https://finki.example.com/?p=1',
+          },
+          {
+            id: 21_779,
+            title: 'Друг оглас',
+            url: 'https://finki.ukim.mk/?p=21779',
+          },
+        ],
+        type: 'announcements',
+      },
+    ];
     const cards = embedsOf(
-      [
-        {
-          board: 'огласи',
-          items: [
-            {
-              id: 2_177,
-              title: 'Распоред за испити',
-              url: 'https://finki.ukim.mk/?p=2177',
-            },
-            {
-              id: 1,
-              title: 'Лажен оглас',
-              url: 'https://finki.example.com/?p=1',
-            },
-            {
-              id: 21_779,
-              title: 'Друг оглас',
-              url: 'https://finki.ukim.mk/?p=21779',
-            },
-          ],
-          type: 'announcements',
-        },
-      ],
-      'Види https://finki.ukim.mk/?p=2177 за повеќе. Лажен оглас.',
+      board,
+      'Види https://finki.ukim.mk/?p=2177 и „Друг оглас“. Лажен оглас.',
     );
 
     expect(cards.map((card) => card.title)).toStrictEqual([
       'Распоред за испити',
+      'Друг оглас',
     ]);
+    // One linked announcement is already in the answer.
+    expect(
+      embedsOf(board, 'Види https://finki.ukim.mk/?p=2177 за повеќе.'),
+    ).toHaveLength(0);
   });
 
   test('skips malformed cards and keeps within the field limit', () => {

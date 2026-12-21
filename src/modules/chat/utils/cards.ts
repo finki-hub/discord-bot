@@ -10,6 +10,7 @@ import { errorCategory } from '@/common/utils/safeError.js';
 import { courseChannelText } from '@/modules/course/utils/details.js';
 import { labels } from '@/translations/labels.js';
 
+import { type AnswerFacts, answerFacts } from './answerFacts.js';
 import {
   type AnnouncementCard,
   type CardContext,
@@ -89,7 +90,10 @@ const addInline = (
   }
 };
 
-const personCard = ({ name, readAt, slots, staff }: Person): EmbedBuilder => {
+const personCard = (
+  { name, readAt, slots, staff }: Person,
+  facts: AnswerFacts,
+): EmbedBuilder => {
   const embed = card().setTitle(clip(name, 256));
   const role = [staff?.title, staff?.position].filter(Boolean).join(' · ');
 
@@ -112,7 +116,7 @@ const personCard = ({ name, readAt, slots, staff }: Person): EmbedBuilder => {
   if (staff?.email !== undefined) {
     embed.addFields({ inline: true, name: labels.email, value: staff.email });
   }
-  if (staff?.timetable !== undefined) {
+  if (staff?.timetable !== undefined && !facts.hasLink(staff.timetable)) {
     embed.addFields({
       inline: true,
       name: labels.timetable,
@@ -139,7 +143,7 @@ const semesterSeason = (semester: number) =>
 const courseListingUrl = (course: Course): string =>
   `https://courses.finki-hub.com/?course=${encodeURIComponent(course.code ?? course.name)}`;
 
-const courseCard = (course: Course): EmbedBuilder => {
+const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
   const title =
     course.abbreviation === undefined
       ? course.name
@@ -163,13 +167,15 @@ const courseCard = (course: Course): EmbedBuilder => {
   inline(labels.code, course.code);
   inline(
     labels.semester,
-    course.semester === undefined
+    course.semester === undefined || facts.statesSemester(course.semester)
       ? undefined
       : `${course.semester} (${semesterSeason(course.semester)})`,
   );
   inline(
     labels.credits,
-    course.credits === undefined ? undefined : `${course.credits} ЕКТС`,
+    course.credits === undefined || facts.statesCredits(course.credits)
+      ? undefined
+      : `${course.credits} ЕКТС`,
   );
   inline(labels.accreditation, course.accreditation);
 
@@ -190,7 +196,10 @@ const courseCard = (course: Course): EmbedBuilder => {
     });
   }
 
-  if (course.recordings !== undefined) {
+  if (
+    course.recordings !== undefined &&
+    !facts.hasLink(course.recordings.url)
+  ) {
     const { count, url } = course.recordings;
     const text =
       count === undefined ? 'recordings.finki-hub.com' : `${count} снимки`;
@@ -212,7 +221,7 @@ const courseCard = (course: Course): EmbedBuilder => {
   return embed;
 };
 
-const roomCard = (room: Room): EmbedBuilder => {
+const roomCard = (room: Room, facts: AnswerFacts): EmbedBuilder => {
   const embed = card().setTitle(clip(room.name, 256));
   const inline = (name: string, value: string | undefined) => {
     addInline(embed, name, value);
@@ -234,7 +243,7 @@ const roomCard = (room: Room): EmbedBuilder => {
   inline(labels.type, room.kind);
   inline(
     labels.timetable,
-    room.timetable === undefined
+    room.timetable === undefined || facts.hasLink(room.timetable)
       ? undefined
       : `[${labels.classes}](${room.timetable})`,
   );
@@ -276,10 +285,24 @@ export const answerCards = (
     return [];
   }
 
+  const facts = answerFacts(context.answer);
+  const noFacts = {
+    ...facts,
+    statesCredits: () => false,
+    statesSemester: () => false,
+  };
+  const courses = selectCourses(checked, context);
   const cards = [
-    ...selectCourses(checked, context).map(courseCard),
-    ...selectPeople(checked, context).map(personCard),
-    ...selectRooms(checked, context.answer).map(roomCard),
+    // With several courses the answer's numbers may be about another one.
+    ...courses.map((course) =>
+      courseCard(course, courses.length === 1 ? facts : noFacts),
+    ),
+    ...selectPeople(checked, context).map((person) =>
+      personCard(person, facts),
+    ),
+    ...selectRooms(checked, context.answer).map((room) =>
+      roomCard(room, facts),
+    ),
     ...selectAnnouncements(checked, context.answer).map(announcementCard),
   ];
   const fitting: EmbedBuilder[] = [];
