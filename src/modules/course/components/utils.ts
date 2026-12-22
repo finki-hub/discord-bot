@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 import { type Staff } from '@/modules/staff/schemas/Staff.js';
 import { getStaff } from '@/modules/staff/utils/data.js';
-import { labels } from '@/translations/labels.js';
 
 import { type Course } from '../schemas/Course.js';
 
@@ -66,17 +65,11 @@ const chunkStaffEntries = (
   return chunks;
 };
 
-export const linkStaff = (names: string[]): string[] => {
-  if (names.length === 0) {
-    return [labels.none];
-  }
-
-  const active = resolveStaff(names).filter((entry) => entry.active);
-
-  return active.length === 0
-    ? [labels.none]
-    : chunkStaffEntries(active, formatEntries);
-};
+export const linkStaff = (names: string[]): string[] =>
+  chunkStaffEntries(
+    resolveStaff(names).filter((entry) => entry.active),
+    formatEntries,
+  );
 
 export const getRetiredStaff = (...nameGroups: string[][]): string[] => {
   const retired = nameGroups
@@ -104,7 +97,7 @@ const plainNames = (entries: StaffEntry[]) => {
 export const listStaff = (names: string[]): string[] => {
   const active = resolveStaff(names).filter((entry) => entry.active);
 
-  return active.length === 0 ? [labels.none] : [plainNames(active)];
+  return active.length === 0 ? [] : [plainNames(active)];
 };
 
 export const listRetiredStaff = (...nameGroups: string[][]): string[] => {
