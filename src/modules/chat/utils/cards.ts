@@ -18,6 +18,7 @@ import {
   type CardContext,
   type ConsultationSlot,
   type Course,
+  type Exam,
   type ExamSession,
   parseWidgets,
   type PaymentCard,
@@ -25,6 +26,7 @@ import {
   type Room,
   selectAnnouncements,
   selectCourses,
+  selectExams,
   selectExamSessions,
   selectPayments,
   selectPeople,
@@ -272,6 +274,39 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
   return embed;
 };
 
+// "12:00–15:00 · in 5 days"; Discord keeps the countdown current.
+const examTime = ({ date, ends, starts }: Exam): string | undefined => {
+  if (starts === undefined) {
+    return undefined;
+  }
+
+  const { epochMilliseconds } = Temporal.PlainDateTime.from(
+    `${date}T${starts}`,
+  ).toZonedDateTime('Europe/Skopje');
+  const hours = ends === undefined ? starts : `${starts}–${ends}`;
+
+  return `${hours} · <t:${epochMilliseconds / 1_000}:R>`;
+};
+
+const examLines = (exam: Exam): string => {
+  const when = [fullDate(exam.date), examTime(exam)]
+    .filter((part) => part !== undefined)
+    .join(' · ');
+  const where = [exam.rooms, exam.buildings?.join(', ')]
+    .filter((part) => part !== undefined && part !== '')
+    .join(' · ');
+
+  return [`**${exam.title}**`, when, where, exam.session]
+    .filter((line) => line !== '')
+    .join('\n');
+};
+
+// All the exams share one card, so a list of them leaves room for others.
+const examsCard = (exams: readonly Exam[]): EmbedBuilder =>
+  card()
+    .setTitle(labels.exams)
+    .setDescription(clip(exams.map(examLines).join('\n\n'), 4_000));
+
 const examSessionCard = (
   { ends, session, starts, url }: ExamSession,
   facts: AnswerFacts,
@@ -361,6 +396,7 @@ export const answerCards = (
     statesSemester: () => false,
   };
   const courses = selectCourses(checked, context);
+  const exams = selectExams(checked, context);
   const cards = [
     // With several courses the answer's numbers may be about another one.
     ...courses.map((course) =>
@@ -370,6 +406,7 @@ export const answerCards = (
       personCard(person, facts),
     ),
     ...selectPayments(checked, context.answer).map(paymentCard),
+    ...(exams.length > 0 ? [examsCard(exams)] : []),
     ...selectExamSessions(checked, context.answer).map((session) =>
       examSessionCard(session, facts),
     ),

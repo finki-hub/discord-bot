@@ -156,6 +156,26 @@ const ExamSessionsSchema = z.object({
   type: z.literal('examSessions'),
 });
 
+const ExamSchema = z.object({
+  // The codes of the buildings its rooms are in ("ТМФ").
+  buildings: NAMES,
+  // The names of its courses, when the title is not just the one name.
+  courses: NAMES,
+  date: DATE,
+  ends: TIME.optional().catch(undefined),
+  rooms: TEXT,
+  session: z.string().trim().min(1),
+  starts: TIME.optional().catch(undefined),
+  title: z.string().trim().min(1),
+});
+
+const ExamsSchema = z.object({
+  // The course the exams were looked up for, when it was one course.
+  course: TEXT,
+  items: entries(ExamSchema),
+  type: z.literal('exams'),
+});
+
 // A channel on the FINKI Hub server, as its ID.
 const DISCORD_CHANNEL_REGEX =
   /^https:\/\/discord\.com\/channels\/810997107376914444\/(?<id>\d{17,20})$/u;
@@ -202,6 +222,7 @@ const WidgetSchema = z.discriminatedUnion('type', [
   ConsultationsSchema,
   CourseSchema,
   ExamSessionsSchema,
+  ExamsSchema,
   PaymentsSchema,
   RoomsSchema,
   StaffSchema,
@@ -212,6 +233,7 @@ export type AnnouncementCard = z.infer<
 >['items'][number] & { board: string };
 export type ConsultationSlot = z.infer<typeof SlotSchema>;
 export type Course = z.infer<typeof CourseSchema>;
+export type Exam = z.infer<typeof ExamSchema>;
 export type ExamSession = z.infer<typeof ExamSessionSchema>;
 export type PaymentCard = z.infer<typeof PaymentSchema> & { payee: string };
 export type Person = {
@@ -724,6 +746,23 @@ const answerDates = (answer: string): AnswerDate[] => [
   }),
 ];
 
+// Where the answer writes the day; a date of another year is another day.
+const dayMentions = (
+  dates: readonly AnswerDate[],
+  isoDate: string,
+): number[] => {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const wanted = `${String(day)}.${String(month)}`;
+
+  return dates
+    .filter(
+      (date) =>
+        date.day === wanted &&
+        (date.year === undefined || date.year === String(year)),
+    )
+    .map(({ index }) => index);
+};
+
 // The sessions whose first or last day the answer gives, in its order. A date
 // of another year is another session's, so an answer about a past one gets no
 // card of a coming one.
@@ -732,18 +771,6 @@ export const selectExamSessions = (
   answer: string,
 ): ExamSession[] => {
   const dates = answerDates(answer);
-  const firstMention = (isoDate: string): number[] => {
-    const [year, month, day] = isoDate.split('-').map(Number);
-    const wanted = `${String(day)}.${String(month)}`;
-
-    return dates
-      .filter(
-        (date) =>
-          date.day === wanted &&
-          (date.year === undefined || date.year === String(year)),
-      )
-      .map(({ index }) => index);
-  };
   const found = new Map<string, { index: number; item: ExamSession }>();
 
   for (const widget of widgets) {
@@ -752,7 +779,9 @@ export const selectExamSessions = (
     }
 
     for (const item of widget.items) {
-      const indexes = [item.starts, item.ends].flatMap(firstMention);
+      const indexes = [item.starts, item.ends].flatMap((day) =>
+        dayMentions(dates, day),
+      );
 
       if (indexes.length > 0) {
         found.set(item.session, { index: Math.min(...indexes), item });
@@ -761,4 +790,81 @@ export const selectExamSessions = (
   }
 
   return byIndex(found.values(), 2);
+};
+
+const MAX_EXAMS = 12;
+
+const examOrder = (exam: Exam): string => `${exam.date} ${exam.starts ?? ''}`;
+
+// The names a text mentions, in lowercase. A longer one hides a shorter one
+// inside it, so „Веројатност и статистика“ is not also „Статистика“.
+const mentionedNames = (
+  answer: string,
+  names: readonly string[],
+): Set<string> => {
+  const longestFirst = [
+    ...new Set(names.map((name) => name.toLocaleLowerCase('mk'))),
+  ].toSorted((a, b) => b.length - a.length);
+  const mentioned = new Set<string>();
+  let rest = answer.toLocaleLowerCase('mk');
+
+  for (const name of longestFirst) {
+    if (wordIndex(rest, name) === -1) {
+      continue;
+    }
+
+    mentioned.add(name);
+    rest = rest.replaceAll(name, '|');
+  }
+
+  return mentioned;
+};
+
+// Schedules write "Калкулус/ Математика 1", so its courses' names count too.
+const examNames = ({ courses, title }: Exam): string[] => [
+  title,
+  ...(courses ?? []),
+];
+
+// The coming exams whose day the answer gives, soonest first. Many exams share
+// a day, so one from a list of several courses must also be named.
+export const selectExams = (
+  widgets: readonly Widget[],
+  { answer, now, question }: CardContext,
+): Exam[] => {
+  const dates = answerDates(answer);
+  const found = new Map<string, Exam>();
+
+  for (const widget of widgets) {
+    if (widget.type !== 'exams') {
+      continue;
+    }
+
+    const names = widget.items.flatMap(examNames);
+    const inAnswer = mentionedNames(answer, names);
+    const inQuestion = mentionedNames(question, names);
+
+    for (const exam of widget.items) {
+      const named =
+        widget.course !== undefined ||
+        examNames(exam).some((name) => {
+          const key = name.toLocaleLowerCase('mk');
+          return inAnswer.has(key) || inQuestion.has(key);
+        });
+
+      if (
+        named &&
+        `${exam.date}T${exam.ends ?? '23:59'}` > now &&
+        dayMentions(dates, exam.date).length > 0
+      ) {
+        found.set(`${exam.title}|${examOrder(exam)}`, exam);
+      }
+    }
+  }
+
+  return found
+    .values()
+    .toArray()
+    .toSorted((a, b) => (examOrder(a) < examOrder(b) ? -1 : 1))
+    .slice(0, MAX_EXAMS);
 };
