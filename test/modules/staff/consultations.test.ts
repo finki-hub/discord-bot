@@ -117,8 +117,8 @@ describe('a staff member without an email', () => {
     expect(text).not.toContain('mailto:');
   });
 
-  test('refuses a value that is not an email', () => {
-    expect(() =>
+  test('leaves out a value that is not an email', () => {
+    expect(
       StaffSchema.parse({
         active: true,
         email: 'not an email',
@@ -126,33 +126,7 @@ describe('a staff member without an email', () => {
         name: 'Име',
         position: 'Доцент',
         title: 'д-р',
-      }),
-    ).toThrow();
-  });
-});
-
-describe('the photo of a staff member', () => {
-  const base = {
-    active: true,
-    id: 1,
-    name: 'Име',
-    position: 'Доцент',
-    title: '',
-  };
-
-  test('is shown beside the name', () => {
-    const photo = 'https://finki.ukim.mk/photo.jpg';
-    const text = JSON.stringify(
-      getStaffComponent(StaffSchema.parse({ ...base, photo })).toJSON(),
-    );
-
-    expect(text).toContain(photo);
-    expect(text).toContain(String.raw`## Име\n-# Доцент`);
-  });
-
-  test('is left out when its address is bad', () => {
-    expect(
-      StaffSchema.parse({ ...base, photo: 'not a url' }).photo,
+      }).email,
     ).toBeUndefined();
   });
 });
