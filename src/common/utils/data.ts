@@ -78,45 +78,106 @@ const readSnapshot = async (url: string) => {
   }
 };
 
-const loadJsonFromUrl = async <T>({
-  label,
-  onLoaded,
-  schema,
-  url,
-}: LoadJsonFromUrlOptions<T>): Promise<boolean> => {
-  let raw: string;
-  let fresh = true;
-  try {
-    raw = await fetchJsonFromUrl(url);
-  } catch (error) {
-    logger.error(`Failed fetching ${label}\n${String(error)}`);
-    const saved = await readSnapshot(url);
-    if (saved === null) {
-      throw error;
-    }
+// The URLs whose data is in memory, so only the first load of each starts from
+// its saved copy.
+const loadedUrls = new Set<string>();
 
-    logger.warn(`Using the saved copy of ${label}`);
-    raw = saved;
-    fresh = false;
-  }
-
-  const data = parseContent(raw);
-
+const useContent = async <T>(
+  raw: string,
+  { label, onLoaded, schema, url }: LoadJsonFromUrlOptions<T>,
+) => {
   let parsed: T;
   try {
-    parsed = await schema.parseAsync(data);
+    parsed = await schema.parseAsync(parseContent(raw));
   } catch (error) {
     logger.error(`Failed parsing ${label} data\n${String(error)}`);
     throw error;
   }
 
   onLoaded(parsed);
-  if (fresh) {
-    await saveSnapshot(url, raw);
-    logger.info(`${label} data reloaded`);
+  loadedUrls.add(url);
+};
+
+const useFetched = async <T>(
+  raw: string,
+  options: LoadJsonFromUrlOptions<T>,
+) => {
+  await useContent(raw, options);
+  await saveSnapshot(options.url, raw);
+  logger.info(`${options.label} data reloaded`);
+};
+
+const fetchContent = async ({
+  label,
+  url,
+}: Pick<LoadJsonFromUrlOptions<unknown>, 'label' | 'url'>) => {
+  try {
+    return await fetchJsonFromUrl(url);
+  } catch (error) {
+    logger.error(`Failed fetching ${label}\n${String(error)}`);
+    throw error;
+  }
+};
+
+// Whether the first load of the URL could start from its saved copy.
+const startFromSnapshot = async <T>(options: LoadJsonFromUrlOptions<T>) => {
+  if (loadedUrls.has(options.url)) {
+    return false;
   }
 
-  return fresh;
+  const saved = await readSnapshot(options.url);
+  if (saved === null) {
+    return false;
+  }
+
+  try {
+    await useContent(saved, options);
+    return true;
+  } catch {
+    // Such as a copy of an older version. Already logged.
+    return false;
+  }
+};
+
+const refreshInBackground = async <T>(options: LoadJsonFromUrlOptions<T>) => {
+  try {
+    await useFetched(await fetchContent(options), options);
+  } catch {
+    // Already logged. The saved copy stays in use until the next reload.
+  }
+};
+
+// Resolves to whether the data is fresh. The first load does not wait for
+// Directus when there is a saved copy, so a slow Directus does not keep the
+// bot offline after a restart.
+const loadJsonFromUrl = async <T>(
+  options: LoadJsonFromUrlOptions<T>,
+): Promise<boolean> => {
+  if (await startFromSnapshot(options)) {
+    logger.info(`Using the saved copy of ${options.label} until it is read`);
+    void refreshInBackground(options);
+
+    return false;
+  }
+
+  let raw: string;
+  try {
+    raw = await fetchContent(options);
+  } catch (error) {
+    const saved = await readSnapshot(options.url);
+    if (saved === null) {
+      throw error;
+    }
+
+    logger.warn(`Using the saved copy of ${options.label}`);
+    await useContent(saved, options);
+
+    return false;
+  }
+
+  await useFetched(raw, options);
+
+  return true;
 };
 
 type LoadDirectusJsonOptions<T> = {

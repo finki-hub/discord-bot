@@ -106,12 +106,10 @@ export const initializeModules = async () => {
       `Initializing ${modulesWithInit.length} module(s) with init functions...`,
     );
 
-    for (const module of modulesWithInit) {
-      const success = await initializeModule(module);
-      if (!success) {
-        initializedCount--;
-      }
-    }
+    const results = await Promise.all(
+      modulesWithInit.map((module) => initializeModule(module)),
+    );
+    initializedCount -= results.filter((success) => !success).length;
   }
 
   logger.info(
