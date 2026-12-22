@@ -4,9 +4,10 @@ import {
   optionalNumberText,
   optionalText,
   optionalUrl,
+  rowWithoutInvalid,
 } from '@/common/schemas/directus.js';
 
-export const RoomSchema = z.object({
+const RoomRowSchema = z.object({
   capacity: optionalNumberText,
   description: optionalText,
   floor: optionalNumberText,
@@ -16,6 +17,8 @@ export const RoomSchema = z.object({
   name: z.string(),
   type: z.string(),
 });
+
+export const RoomSchema = rowWithoutInvalid('room', RoomRowSchema, ['mrbs']);
 
 // A class of the current timetable, by its room and the room's name there.
 export const RoomClassSchema = z.object({

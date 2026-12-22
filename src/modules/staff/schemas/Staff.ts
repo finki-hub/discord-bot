@@ -1,8 +1,12 @@
 import { z } from 'zod';
 
-import { optionalText, optionalUrl } from '@/common/schemas/directus.js';
+import {
+  optionalText,
+  optionalUrl,
+  rowWithoutInvalid,
+} from '@/common/schemas/directus.js';
 
-export const StaffSchema = z.object({
+const StaffRowSchema = z.object({
   active: z.boolean(),
   cabinet: optionalText,
   consultations: optionalUrl,
@@ -16,6 +20,13 @@ export const StaffSchema = z.object({
   profile: optionalUrl,
   title: z.string(),
 });
+
+export const StaffSchema = rowWithoutInvalid('staff', StaffRowSchema, [
+  'consultations',
+  'courses',
+  'email',
+  'profile',
+]);
 
 // A class of the current timetable, by its teachers and their names there,
 // which are not always the names in the staff list.
