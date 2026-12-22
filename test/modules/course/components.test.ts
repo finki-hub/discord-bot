@@ -1,4 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+import type { Staff } from '@/modules/staff/schemas/Staff.js';
 
 import {
   availabilityLine,
@@ -8,6 +10,14 @@ import {
 import { extractParticipants } from '@/modules/course/components/utils.js';
 import { CourseSchema } from '@/modules/course/schemas/Course.js';
 import { labels } from '@/translations/labels.js';
+
+const { staff } = vi.hoisted(() => ({ staff: vi.fn<() => Staff[]>() }));
+
+vi.mock('@/modules/staff/utils/data.js', () => ({ getStaff: staff }));
+
+beforeEach(() => {
+  staff.mockReturnValue([]);
+});
 
 const courseOf = (extra: Record<string, string>) =>
   CourseSchema.parse({
@@ -197,23 +207,41 @@ describe('the course card', () => {
     ).toBe(`**${labels.status}:** :white_check_mark: ${labels.active}`);
   });
 
-  test('shows a course without professors as having none', () => {
+  test('says once that the staff is unknown', () => {
+    // courses.json leaves the professors out when none are known.
     const course = CourseSchema.parse({
       '2018-available': 'FALSE',
       '2023-available': 'FALSE',
-      cycle: 'second',
-      name: 'Далечинско сондирање',
+      name: 'Data Science',
     });
+    const text = textOf(course);
 
     expect(course.professors).toEqual([]);
-    // The card text is JSON, so the expected text is escaped the same way.
-    expect(textOf(course)).toContain(
-      JSON.stringify(`**${labels.professors}**\n${labels.none}`).slice(1, -1),
-    );
+    expect(text).toContain(labels.noStaffData);
+    expect(text).not.toContain(labels.professors);
+    expect(text).not.toContain(labels.assistants);
   });
-});
 
-describe('the size of the course card', () => {
+  test('leaves out a group of the staff without names', () => {
+    const text = textOf(courseOf({}));
+
+    expect(text).toContain(`**${labels.professors}**`);
+    expect(text).not.toContain(labels.assistants);
+    expect(text).not.toContain(labels.retiredPlural);
+    expect(text).not.toContain(labels.noStaffData);
+  });
+
+  test('shows only the inactive staff when nobody else is left', () => {
+    staff.mockReturnValue([
+      { active: false, name: 'Димитар Трајанов' } as Staff,
+    ]);
+    const text = textOf(courseOf({}));
+
+    expect(text).toContain(`**${labels.retiredPlural}**`);
+    expect(text).not.toContain(labels.professors);
+    expect(text).not.toContain(labels.noStaffData);
+  });
+
   test('stays within the 40 components Discord allows', () => {
     const accredited = Object.fromEntries(
       ['2018', '2023'].flatMap((year) => [

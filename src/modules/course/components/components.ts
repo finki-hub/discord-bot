@@ -306,12 +306,17 @@ type StaffText = {
 const linkedStaff: StaffText = { active: linkStaff, retired: getRetiredStaff };
 const plainStaff: StaffText = { active: listStaff, retired: listRetiredStaff };
 
-// A group of the staff, its names in chunks that each fit a text display.
+// A group of the staff, its names in chunks that each fit a text display. An
+// empty group is left out: it only says that no names are known.
 const addStaffGroup = (
   containerBuilder: ContainerBuilder,
   label: string,
-  [first = labels.none, ...more]: string[],
+  [first, ...more]: string[],
 ) => {
+  if (first === undefined) {
+    return;
+  }
+
   for (const content of [`**${label}**\n${first}`, ...more]) {
     containerBuilder.addTextDisplayComponents((textDisplay) =>
       textDisplay.setContent(content),
@@ -410,6 +415,12 @@ const buildCourseCard = (
       textDisplay.setContent(heading(labels.staff, HeadingLevel.Three)),
     );
 
+  if (course.professors.length + course.assistants.length === 0) {
+    containerBuilder.addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(labels.noStaffData),
+    );
+  }
+
   addStaffGroup(
     containerBuilder,
     labels.professors,
@@ -420,12 +431,11 @@ const buildCourseCard = (
     labels.assistants,
     staff.active(course.assistants),
   );
-
-  const retired = staff.retired(course.professors, course.assistants);
-
-  if (retired.length > 0) {
-    addStaffGroup(containerBuilder, labels.retiredPlural, retired);
-  }
+  addStaffGroup(
+    containerBuilder,
+    labels.retiredPlural,
+    staff.retired(course.professors, course.assistants),
+  );
 
   addEnrolment(containerBuilder, course);
 

@@ -46,6 +46,7 @@ export const labels = {
   noConsultations: 'Нема закажани консултации во наредната недела.',
   noEvents: 'Нема настани.',
   none: 'Нема',
+  noStaffData: 'Нема податоци за кадарот.',
   notAvailable: 'Недостапен',
   now: 'Во тек',
   onlineLink: 'Онлајн линк',
