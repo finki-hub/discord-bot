@@ -5,14 +5,8 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
-import { logger } from '@/common/logger/index.js';
 import { allowedMentions } from '@/common/utils/messages.js';
-import { errorCategory } from '@/common/utils/safeError.js';
 import { getSessionComponent } from '@/modules/session/components/components.js';
-import {
-  type ComingSession,
-  getUnpublishedComingSession,
-} from '@/modules/session/utils/coming.js';
 import { getSessions } from '@/modules/session/utils/data.js';
 import { getClosestSession } from '@/modules/session/utils/search.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
@@ -49,30 +43,12 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     return;
   }
 
-  const [chosen, fileUrl] = information;
-  const reply = (unpublished: ComingSession | null) => ({
+  await interaction.editReply({
     ...allowedMentions(user ? [user.id] : []),
     components: [
       ...(user ? [getMentionComponent(user)] : []),
-      getSessionComponent(chosen, fileUrl, unpublished),
+      getSessionComponent(...information),
     ],
-    flags: MessageFlags.IsComponentsV2 as const,
+    flags: MessageFlags.IsComponentsV2,
   });
-
-  await interaction.editReply(reply(null));
-
-  // Added after the link, which should not wait for it.
-  const coming = await getUnpublishedComingSession(
-    chosen,
-    Object.keys(getSessions()),
-  );
-
-  if (coming !== null) {
-    try {
-      await interaction.editReply(reply(coming));
-    } catch (error) {
-      // The link is already there.
-      logger.warn(`Failed adding the coming session (${errorCategory(error)})`);
-    }
-  }
 };
