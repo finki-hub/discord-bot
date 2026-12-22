@@ -427,6 +427,40 @@ describe('payment cards', () => {
   });
 
   test('shows an exam only when the answer means it', () => {
+    const [longer] = embedsOf(
+      [
+        {
+          items: ['Статистика', 'Веројатност и статистика'].map((title) => ({
+            date: '2027-01-20',
+            session: 'Јануари',
+            title,
+          })),
+          type: 'exams',
+        },
+      ],
+      'Веројатност и статистика е на 20.01.2027.',
+    );
+    expect(longer?.description).toBe(
+      '**Веројатност и статистика**\n20.01.2027\nЈануари',
+    );
+    expect(
+      embedsOf(
+        [
+          {
+            items: [
+              {
+                courses: ['Калкулус', 'Математика 1'],
+                date: '2027-01-20',
+                session: 'Јануари',
+                title: 'Калкулус/ Математика 1',
+              },
+            ],
+            type: 'exams',
+          },
+        ],
+        'Математика 1 е на 20.01.2027.',
+      ),
+    ).toHaveLength(1);
     expect(embedsOf([exams], 'На 20.01.2027 има испит.')).toHaveLength(0);
     expect(
       embedsOf([exams], 'На 20.01.2027 е.', 'кога е математика 3?'),

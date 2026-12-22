@@ -159,6 +159,8 @@ const ExamSessionsSchema = z.object({
 const ExamSchema = z.object({
   // The codes of the buildings its rooms are in ("ТМФ").
   buildings: NAMES,
+  // The names of its courses, when the title is not just the one name.
+  courses: NAMES,
   date: DATE,
   ends: TIME.optional().catch(undefined),
   rooms: TEXT,
@@ -790,9 +792,39 @@ export const selectExamSessions = (
   return byIndex(found.values(), 2);
 };
 
-const MAX_EXAMS = 6;
+const MAX_EXAMS = 12;
 
 const examOrder = (exam: Exam): string => `${exam.date} ${exam.starts ?? ''}`;
+
+// The names a text mentions, in lowercase. A longer one hides a shorter one
+// inside it, so „Веројатност и статистика“ is not also „Статистика“.
+const mentionedNames = (
+  answer: string,
+  names: readonly string[],
+): Set<string> => {
+  const longestFirst = [
+    ...new Set(names.map((name) => name.toLocaleLowerCase('mk'))),
+  ].toSorted((a, b) => b.length - a.length);
+  const mentioned = new Set<string>();
+  let rest = answer.toLocaleLowerCase('mk');
+
+  for (const name of longestFirst) {
+    if (wordIndex(rest, name) === -1) {
+      continue;
+    }
+
+    mentioned.add(name);
+    rest = rest.replaceAll(name, '|');
+  }
+
+  return mentioned;
+};
+
+// Schedules write "Калкулус/ Математика 1", so its courses' names count too.
+const examNames = ({ courses, title }: Exam): string[] => [
+  title,
+  ...(courses ?? []),
+];
 
 // The coming exams whose day the answer gives, soonest first. Many exams share
 // a day, so one from a list of several courses must also be named.
@@ -801,7 +833,6 @@ export const selectExams = (
   { answer, now, question }: CardContext,
 ): Exam[] => {
   const dates = answerDates(answer);
-  const today = now.slice(0, 10);
   const found = new Map<string, Exam>();
 
   for (const widget of widgets) {
@@ -809,15 +840,21 @@ export const selectExams = (
       continue;
     }
 
+    const names = widget.items.flatMap(examNames);
+    const inAnswer = mentionedNames(answer, names);
+    const inQuestion = mentionedNames(question, names);
+
     for (const exam of widget.items) {
       const named =
         widget.course !== undefined ||
-        wordIndex(answer, exam.title) !== -1 ||
-        wordIndex(question, exam.title) !== -1;
+        examNames(exam).some((name) => {
+          const key = name.toLocaleLowerCase('mk');
+          return inAnswer.has(key) || inQuestion.has(key);
+        });
 
       if (
         named &&
-        exam.date >= today &&
+        `${exam.date}T${exam.ends ?? '23:59'}` > now &&
         dayMentions(dates, exam.date).length > 0
       ) {
         found.set(`${exam.title}|${examOrder(exam)}`, exam);
