@@ -11,7 +11,7 @@ import {
 } from '@/common/services/analytics.js';
 import { getStaffComponent } from '@/modules/staff/components/components.js';
 import { getConsultations } from '@/modules/staff/utils/consultations.js';
-import { getStaff } from '@/modules/staff/utils/data.js';
+import { getStaff, getStaffTimetable } from '@/modules/staff/utils/data.js';
 import { getClosestStaff } from '@/modules/staff/utils/search.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
@@ -62,7 +62,11 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   await interaction.editReply({
     components: [
       ...(user ? [getMentionComponent(user)] : []),
-      getStaffComponent(information, consultations),
+      getStaffComponent(
+        information,
+        consultations,
+        getStaffTimetable(information),
+      ),
     ],
     flags: MessageFlags.IsComponentsV2,
   });

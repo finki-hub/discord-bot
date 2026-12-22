@@ -89,10 +89,12 @@ const addHeader = (containerBuilder: ContainerBuilder, information: Staff) => {
 };
 
 // `consultations`: the coming ones, an empty list for none scheduled, or
-// null when unknown (the card then keeps only the link).
+// null when unknown (the card then keeps only the link). `timetable`: the staff
+// member's page on the timetables site, when they have classes.
 export const getStaffComponent = (
   information: Staff,
   consultations: Consultations | null = null,
+  timetable?: string,
 ) => {
   const containerBuilder = createCard();
 
@@ -144,6 +146,15 @@ export const getStaffComponent = (
       new ButtonBuilder()
         .setLabel(labels.profile)
         .setURL(information.profile)
+        .setStyle(ButtonStyle.Link),
+    );
+  }
+
+  if (timetable !== undefined) {
+    actionRow.addComponents(
+      new ButtonBuilder()
+        .setLabel(labels.timetable)
+        .setURL(timetable)
         .setStyle(ButtonStyle.Link),
     );
   }
