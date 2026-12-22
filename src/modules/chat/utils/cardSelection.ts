@@ -789,7 +789,7 @@ export const selectExamSessions = (
     }
   }
 
-  return byIndex(found.values(), 2);
+  return byIndex(found.values(), 4);
 };
 
 const MAX_EXAMS = 12;
