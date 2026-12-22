@@ -156,6 +156,24 @@ const ExamSessionsSchema = z.object({
   type: z.literal('examSessions'),
 });
 
+const ExamSchema = z.object({
+  // The codes of the buildings its rooms are in ("ТМФ").
+  buildings: NAMES,
+  date: DATE,
+  ends: TIME.optional().catch(undefined),
+  rooms: TEXT,
+  session: z.string().trim().min(1),
+  starts: TIME.optional().catch(undefined),
+  title: z.string().trim().min(1),
+});
+
+const ExamsSchema = z.object({
+  // The course the exams were looked up for, when it was one course.
+  course: TEXT,
+  items: entries(ExamSchema),
+  type: z.literal('exams'),
+});
+
 // A channel on the FINKI Hub server, as its ID.
 const DISCORD_CHANNEL_REGEX =
   /^https:\/\/discord\.com\/channels\/810997107376914444\/(?<id>\d{17,20})$/u;
@@ -202,6 +220,7 @@ const WidgetSchema = z.discriminatedUnion('type', [
   ConsultationsSchema,
   CourseSchema,
   ExamSessionsSchema,
+  ExamsSchema,
   PaymentsSchema,
   RoomsSchema,
   StaffSchema,
@@ -212,6 +231,7 @@ export type AnnouncementCard = z.infer<
 >['items'][number] & { board: string };
 export type ConsultationSlot = z.infer<typeof SlotSchema>;
 export type Course = z.infer<typeof CourseSchema>;
+export type Exam = z.infer<typeof ExamSchema>;
 export type ExamSession = z.infer<typeof ExamSessionSchema>;
 export type PaymentCard = z.infer<typeof PaymentSchema> & { payee: string };
 export type Person = {
@@ -724,6 +744,23 @@ const answerDates = (answer: string): AnswerDate[] => [
   }),
 ];
 
+// Where the answer writes the day; a date of another year is another day.
+const dayMentions = (
+  dates: readonly AnswerDate[],
+  isoDate: string,
+): number[] => {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const wanted = `${String(day)}.${String(month)}`;
+
+  return dates
+    .filter(
+      (date) =>
+        date.day === wanted &&
+        (date.year === undefined || date.year === String(year)),
+    )
+    .map(({ index }) => index);
+};
+
 // The sessions whose first or last day the answer gives, in its order. A date
 // of another year is another session's, so an answer about a past one gets no
 // card of a coming one.
@@ -732,18 +769,6 @@ export const selectExamSessions = (
   answer: string,
 ): ExamSession[] => {
   const dates = answerDates(answer);
-  const firstMention = (isoDate: string): number[] => {
-    const [year, month, day] = isoDate.split('-').map(Number);
-    const wanted = `${String(day)}.${String(month)}`;
-
-    return dates
-      .filter(
-        (date) =>
-          date.day === wanted &&
-          (date.year === undefined || date.year === String(year)),
-      )
-      .map(({ index }) => index);
-  };
   const found = new Map<string, { index: number; item: ExamSession }>();
 
   for (const widget of widgets) {
@@ -752,7 +777,9 @@ export const selectExamSessions = (
     }
 
     for (const item of widget.items) {
-      const indexes = [item.starts, item.ends].flatMap(firstMention);
+      const indexes = [item.starts, item.ends].flatMap((day) =>
+        dayMentions(dates, day),
+      );
 
       if (indexes.length > 0) {
         found.set(item.session, { index: Math.min(...indexes), item });
@@ -761,4 +788,46 @@ export const selectExamSessions = (
   }
 
   return byIndex(found.values(), 2);
+};
+
+const MAX_EXAMS = 6;
+
+const examOrder = (exam: Exam): string => `${exam.date} ${exam.starts ?? ''}`;
+
+// The coming exams whose day the answer gives, soonest first. Many exams share
+// a day, so one from a list of several courses must also be named.
+export const selectExams = (
+  widgets: readonly Widget[],
+  { answer, now, question }: CardContext,
+): Exam[] => {
+  const dates = answerDates(answer);
+  const today = now.slice(0, 10);
+  const found = new Map<string, Exam>();
+
+  for (const widget of widgets) {
+    if (widget.type !== 'exams') {
+      continue;
+    }
+
+    for (const exam of widget.items) {
+      const named =
+        widget.course !== undefined ||
+        wordIndex(answer, exam.title) !== -1 ||
+        wordIndex(question, exam.title) !== -1;
+
+      if (
+        named &&
+        exam.date >= today &&
+        dayMentions(dates, exam.date).length > 0
+      ) {
+        found.set(`${exam.title}|${examOrder(exam)}`, exam);
+      }
+    }
+  }
+
+  return found
+    .values()
+    .toArray()
+    .toSorted((a, b) => (examOrder(a) < examOrder(b) ? -1 : 1))
+    .slice(0, MAX_EXAMS);
 };

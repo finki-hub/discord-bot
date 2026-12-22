@@ -392,6 +392,50 @@ describe('payment cards', () => {
       embedsOf([examSessions], 'Минатата сесија траеше до 12.02.2026.'),
     ).toHaveLength(0);
   });
+
+  const exams = {
+    items: [
+      { date: '2027-01-25', session: '2026/2027 Јануари', title: 'Дискретна' },
+      {
+        buildings: ['ТМФ'],
+        date: '2027-01-20',
+        ends: '15:00',
+        rooms: '315, 117',
+        session: '2026/2027 Јануари',
+        starts: '12:00',
+        title: 'Математика 3',
+      },
+      { date: '2020-01-20', session: '2019/2020 Јануари', title: 'Дискретна' },
+    ],
+    type: 'exams',
+  };
+
+  test('shows the coming exams the answer dates in one card', () => {
+    const [card, ...others] = embedsOf(
+      [exams],
+      'Дискретна е на 25.01.2027, а Математика 3 на 20 јануари.',
+    );
+
+    expect(others).toHaveLength(0);
+    expect(card?.title).toBe('Испити');
+    expect(card?.description).toBe(
+      [
+        '**Математика 3**\n20.01.2027 · 12:00–15:00 · <t:1800442800:R>\n315, 117 · ТМФ\n2026/2027 Јануари',
+        '**Дискретна**\n25.01.2027\n2026/2027 Јануари',
+      ].join('\n\n'),
+    );
+  });
+
+  test('shows an exam only when the answer means it', () => {
+    expect(embedsOf([exams], 'На 20.01.2027 има испит.')).toHaveLength(0);
+    expect(
+      embedsOf([exams], 'На 20.01.2027 е.', 'кога е математика 3?'),
+    ).toHaveLength(1);
+    expect(
+      embedsOf([{ ...exams, course: 'Математика 3' }], 'На 20.01.2027 е.'),
+    ).toHaveLength(1);
+    expect(embedsOf([exams], 'Дискретна беше на 20.01.2020.')).toHaveLength(0);
+  });
 });
 
 describe('showing cards', () => {

@@ -25,6 +25,7 @@ export const labels = {
   electiveFor: 'Изборен на',
   email: 'Електронска пошта',
   enrolledStudents: 'Запишани студенти',
+  exams: 'Испити',
   examSchedule: 'Распоред на испитите',
   examScheduleUnpublished: 'Распоредот уште не е објавен.',
   examSessionSchedule: 'Распоред за испитна сесија.',
