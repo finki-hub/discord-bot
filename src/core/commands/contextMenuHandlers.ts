@@ -7,6 +7,7 @@ import {
 
 import { logger } from '@/common/logger/index.js';
 import { trackInteraction } from '@/common/services/analytics.js';
+import { resultOf } from '@/common/services/interactionResult.js';
 import { commandErrors } from '@/translations/commands.js';
 
 import {
@@ -58,7 +59,7 @@ const executeContextMenuCommand = async (
       command: interaction.commandName,
       durationMs: Date.now() - startedAt,
       module: getCommandModule(interaction.commandName),
-      outcome: 'ok',
+      ...resultOf(interaction),
       surface: getSurface(interaction.guildId),
       type: 'context',
     });

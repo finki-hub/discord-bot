@@ -4,6 +4,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { recordResult } from '@/common/services/interactionResult.js';
 import { safeEphemeralReplyToInteraction } from '@/common/utils/messages.js';
 import { getQuestions } from '@/modules/faq/utils/api.js';
 import { getListQuestionsComponent } from '@/modules/list/components/components.js';
@@ -19,6 +20,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   const questions = await getQuestions();
 
   if (questions === null) {
+    recordResult(interaction, { outcome: 'unavailable' });
     await safeEphemeralReplyToInteraction(
       interaction,
       commandErrors.questionsFetchFailed,

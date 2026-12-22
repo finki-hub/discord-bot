@@ -4,7 +4,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 
+import { trackDataReloadFailed } from '@/common/services/analytics.js';
 import { loadCatalogFile } from '@/common/utils/data.js';
+
+vi.mock('@/common/services/analytics.js', () => ({
+  trackDataReloadFailed: vi.fn<(...arguments_: unknown[]) => void>(),
+}));
 
 const RoomsSchema = z.array(z.object({ name: z.string() }));
 
@@ -137,6 +142,25 @@ describe('Directus reads', () => {
       await expect(loadAgain(onLoaded)).resolves.toBe(true);
       expect(onLoaded).toHaveBeenCalledExactlyOnceWith([{ name: 'fresh' }]);
     });
+  });
+
+  test('report whether fetching or parsing failed', async () => {
+    vi.mocked(trackDataReloadFailed).mockClear();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<() => Promise<Response>>()
+        .mockRejectedValueOnce(new TypeError('fetch failed'))
+        .mockResolvedValueOnce(Response.json([{ name: 1 }])),
+    );
+
+    await expect(load(() => {})).rejects.toThrow('fetch failed');
+    await expect(load(() => {})).rejects.toThrow(z.ZodError);
+
+    expect(vi.mocked(trackDataReloadFailed).mock.calls).toStrictEqual([
+      ['rooms', 'fetch'],
+      ['rooms', 'parse'],
+    ]);
   });
 
   test('fail as before without a saved read', async () => {

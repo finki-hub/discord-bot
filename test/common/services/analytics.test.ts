@@ -13,6 +13,7 @@ import {
   shutdownAnalytics,
   trackCardDetails,
   trackCommandInvoked,
+  trackDataReloadFailed,
   trackInteraction,
   trackLifecycle,
   trackMessageAnswered,
@@ -423,6 +424,41 @@ describe('interaction events', () => {
     module: 'faq',
     surface: 'guild',
   } as const;
+
+  test('sends the outcome and the item that was shown', () => {
+    trackInteraction('discord-user', {
+      ...base,
+      item: 'Студентска служба',
+      outcome: 'ok',
+      type: 'chat',
+    });
+    trackInteraction('discord-user', {
+      ...base,
+      outcome: 'not_found',
+      type: 'chat',
+    });
+
+    expect(postHog.capture.mock.calls[0]?.[0]).toMatchObject({
+      properties: { item: 'Студентска служба', outcome: 'ok' },
+    });
+    expect(postHog.capture.mock.calls[1]?.[0]).toMatchObject({
+      properties: { outcome: 'not_found' },
+    });
+    expect(postHog.capture.mock.calls[1]?.[0]).not.toHaveProperty(
+      'properties.item',
+    );
+  });
+
+  test('sends a failed data reload under no user', () => {
+    trackDataReloadFailed('staff', 'parse');
+
+    expect(postHog.capture).toHaveBeenCalledExactlyOnceWith({
+      distinctId: 'discord-bot',
+      event: 'data_reload_failed',
+      options: { process_person_profile: false },
+      properties: { dataset: 'staff', service: 'discord-bot', stage: 'parse' },
+    });
+  });
 
   test('skips successful autocomplete interactions', () => {
     trackInteraction('discord-user', {

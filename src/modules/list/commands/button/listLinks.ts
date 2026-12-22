@@ -2,6 +2,7 @@ import { type ButtonInteraction, MessageFlags } from 'discord.js';
 
 import type { Link } from '@/modules/faq/schemas/Link.js';
 
+import { recordResult } from '@/common/services/interactionResult.js';
 import {
   handlePagination,
   verifyPaginationInteraction,
@@ -25,6 +26,7 @@ export const execute = async (
   const links = await getLinks();
 
   if (links === null) {
+    recordResult(interaction, { outcome: 'unavailable' });
     await interaction.followUp({
       content: commandErrors.linksFetchFailed,
       flags: MessageFlags.Ephemeral,

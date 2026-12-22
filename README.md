@@ -10,7 +10,7 @@ Discord bot for the [`FINKI Hub`](https://discord.gg/finki-studenti-810997107376
 - Per-guild configuration stored in `config/bot.json`, editable with `/config` commands
 - Crossposting for configured announcement channels
 - Ticket workflows with an admin-only `/tickets` panel, configurable ticket types, first-user-message routing, and scheduled cleanup of abandoned or inactive ticket threads
-- Optional PostHog analytics with hashed Discord user IDs
+- Optional PostHog analytics with hashed Discord user IDs: which command ran, how it went and which course, room, session, question or link it showed, never what the user typed
 - Docker and local Node.js development flows
 
 ## Quick Setup (Production)

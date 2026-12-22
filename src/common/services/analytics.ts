@@ -4,6 +4,8 @@ import { ChannelType } from 'discord.js';
 import { createHash } from 'node:crypto';
 import { PostHog } from 'posthog-node';
 
+import type { InteractionOutcome } from '@/common/services/interactionResult.js';
+
 import { logger } from '@/common/logger/index.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 import {
@@ -173,8 +175,9 @@ type InteractionEventProps = {
   command: string;
   durationMs: number;
   errorType?: string | undefined;
+  item?: string | undefined;
   module?: string | undefined;
-  outcome: 'error' | 'ok';
+  outcome: InteractionOutcome;
   surface: 'dm' | 'guild';
   type: 'autocomplete' | 'button' | 'chat' | 'context' | 'modal';
 };
@@ -202,6 +205,7 @@ export const trackInteraction = (
       command: props.command,
       duration_ms: props.durationMs,
       ...(props.errorType !== undefined && { error_type: props.errorType }),
+      ...(props.item !== undefined && { item: props.item }),
       ...(props.module !== undefined && { module: props.module }),
       outcome: props.outcome,
       service: SERVICE,
@@ -254,6 +258,30 @@ export const trackCardDetails = (
       outcome: props.outcome,
       service: SERVICE,
       source: props.source,
+      ...getRevisionProperties(),
+    },
+  });
+};
+
+// A data set that could not be reloaded, so an older copy or none is in use.
+export const trackDataReloadFailed = (
+  dataset: string,
+  stage: 'fetch' | 'parse',
+): void => {
+  const { client } = state;
+
+  if (client === null) {
+    return;
+  }
+
+  client.capture({
+    distinctId: FALLBACK_DISTINCT_ID,
+    event: 'data_reload_failed',
+    options: PERSONLESS,
+    properties: {
+      dataset,
+      service: SERVICE,
+      stage,
       ...getRevisionProperties(),
     },
   });

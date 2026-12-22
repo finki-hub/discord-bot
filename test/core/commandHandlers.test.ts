@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { ChatCommand, ContextMenuCommand } from '@/core/lib/Command.js';
 
+import { trackInteraction } from '@/common/services/analytics.js';
+import { recordResult } from '@/common/services/interactionResult.js';
 import { handleMessageContextMenuCommand } from '@/core/commands/contextMenuHandlers.js';
 import { handleChatInputCommand } from '@/core/commands/handlers.js';
 import { notifyInteractionError } from '@/core/commands/interactionHandlerUtils.js';
@@ -105,6 +107,20 @@ test('defers a private ask ephemerally before executing it', async () => {
 
   expect(deferReply).toHaveBeenCalledWith({ flags: MessageFlags.Ephemeral });
   expect(mocks.executeChatInput).toHaveBeenCalledWith(interaction);
+});
+
+test('reports what the command said came of it', async () => {
+  const { interaction } = fakeChatInteraction(false);
+  mocks.executeChatInput.mockImplementationOnce(async (current) => {
+    recordResult(current, { outcome: 'not_found' });
+  });
+
+  await handleChatInputCommand(interaction);
+
+  expect(trackInteraction).toHaveBeenCalledExactlyOnceWith(
+    'user-id',
+    expect.objectContaining({ outcome: 'not_found', type: 'chat' }),
+  );
 });
 
 test('keeps a public ask public', async () => {

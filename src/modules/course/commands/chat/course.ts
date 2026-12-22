@@ -9,8 +9,15 @@ import {
   cardDetailsOutcome,
   trackCardDetails,
 } from '@/common/services/analytics.js';
+import {
+  missingOutcome,
+  recordResult,
+} from '@/common/services/interactionResult.js';
 import { getCourseComponent } from '@/modules/course/components/components.js';
-import { getCourse } from '@/modules/course/utils/data.js';
+import {
+  getCourse,
+  getCourseNameVariants,
+} from '@/modules/course/utils/data.js';
 import {
   courseChannelText,
   getCourseDetails,
@@ -45,6 +52,9 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   const closestCourseName = getClosestCourse(courseName);
 
   if (closestCourseName === null) {
+    recordResult(interaction, {
+      outcome: missingOutcome(getCourseNameVariants()),
+    });
     await interaction.editReply(commandErrors.courseNotFound);
     return;
   }
@@ -55,6 +65,8 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     await interaction.editReply(commandErrors.courseNotFound);
     return;
   }
+
+  recordResult(interaction, { item: course.name, outcome: 'ok' });
 
   const startedAt = Date.now();
   const details = await getCourseDetails(course.name);

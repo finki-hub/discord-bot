@@ -6,6 +6,7 @@ import {
 
 import { logger } from '@/common/logger/index.js';
 import { trackInteraction } from '@/common/services/analytics.js';
+import { resultOf } from '@/common/services/interactionResult.js';
 import { commandErrors } from '@/translations/commands.js';
 
 import type { ButtonCommand, ModalCommand } from '../lib/Command.js';
@@ -76,7 +77,7 @@ const executeComponentCommand = async <
       command: command.name,
       durationMs: Date.now() - startedAt,
       module: getCommandModule(command.name),
-      outcome: 'ok',
+      ...resultOf(interaction),
       surface: getSurface(interaction.guildId),
       type,
     });

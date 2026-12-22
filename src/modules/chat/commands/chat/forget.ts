@@ -5,6 +5,7 @@ import {
 } from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
+import { recordResult } from '@/common/services/interactionResult.js';
 import { ChatApiError } from '@/modules/chat/schemas/Credentials.js';
 import {
   forgetConversations,
@@ -66,6 +67,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     logger.error(`Failed deleting chat history (HTTP ${error.status})`, {
       guildId: interaction.guild?.id,
     });
+    recordResult(interaction, { outcome: 'error' });
     await interaction.editReply(commandErrors.chatHistoryDeleteFailed);
   }
 };

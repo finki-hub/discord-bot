@@ -8,6 +8,7 @@ import { commandErrors } from '@/translations/commands.js';
 
 import { ChatApiError, type ChatUser } from '../schemas/Credentials.js';
 import { resolveChatUser } from './identity.js';
+import { recordChatFailure } from './outcome.js';
 
 type ChatInteraction =
   ChatInputCommandInteraction | MessageContextMenuCommandInteraction;
@@ -22,6 +23,7 @@ export const resolveInteractionChatUser = async (
       throw error;
     }
 
+    recordChatFailure(interaction, 'LLM_UNAVAILABLE');
     await safeEphemeralReplyToInteraction(
       interaction,
       commandErrors.llmUnavailable,

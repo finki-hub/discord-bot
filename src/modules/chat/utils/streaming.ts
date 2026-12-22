@@ -33,6 +33,7 @@ import {
 } from './constants.js';
 import { registerConversation } from './conversation.js';
 import { attachFeedbackButtons, rememberFeedbackContext } from './feedback.js';
+import { recordChatFailure } from './outcome.js';
 import { beginChatOperations, conversationPrivacyKey } from './privacy.js';
 import {
   applyStreamEvent,
@@ -223,6 +224,7 @@ export const handlePromptWithStreaming = async (
     conversationPrivacyKey(conversationId),
   ]);
   if (finish === null) {
+    recordChatFailure(interaction, 'LLM_UNAVAILABLE');
     await safeEphemeralReplyToInteraction(
       interaction,
       commandErrors.llmUnavailable,
@@ -247,6 +249,10 @@ export const handlePromptWithStreaming = async (
           options,
           { conversationId, discordUserId: interaction.user.id },
           async (event) => {
+            if (event.type === 'error') {
+              recordChatFailure(interaction, event.code);
+            }
+
             await forwardStreamEvent({
               emit,
               ephemeralError,
@@ -283,6 +289,8 @@ export const handlePromptWithStreaming = async (
     if (!Error.isError(error)) {
       throw error;
     }
+
+    recordChatFailure(interaction, error.message);
 
     if (TRANSIENT_LLM_ERRORS.has(error.message)) {
       logger.warn('Transient LLM failure when streaming chat response', {

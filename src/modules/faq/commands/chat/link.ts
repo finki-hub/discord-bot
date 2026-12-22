@@ -5,9 +5,14 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
+import { recordResult } from '@/common/services/interactionResult.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getLinkComponent } from '@/modules/faq/components/components.js';
-import { getClosestLink } from '@/modules/faq/utils/search.js';
+import { getLinkNames } from '@/modules/faq/utils/api.js';
+import {
+  getClosestLink,
+  missingEntryOutcome,
+} from '@/modules/faq/utils/search.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
 export const name = 'link';
@@ -31,17 +36,22 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   const user = interaction.options.getUser('user');
 
   const parsedKeyword = Number(keyword);
-  const link = await getClosestLink(
+  const query =
     Number.isSafeInteger(parsedKeyword) && parsedKeyword > 0
       ? parsedKeyword
-      : keyword,
-  );
+      : keyword;
+  const link = await getClosestLink(query);
 
   if (link === null) {
     await interaction.editReply(commandErrors.linkNotFound);
+    recordResult(interaction, {
+      outcome: missingEntryOutcome(await getLinkNames(), query),
+    });
 
     return;
   }
+
+  recordResult(interaction, { item: link.name, outcome: 'ok' });
 
   await interaction.editReply({
     ...allowedMentions(user ? [user.id] : []),
