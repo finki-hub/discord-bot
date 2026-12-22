@@ -8,6 +8,7 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
+import { recordResult } from '@/common/services/interactionResult.js';
 import { MAX_COMPONENT_TEXT_LENGTH } from '@/common/utils/limits.js';
 import { safeReplyToInteraction } from '@/common/utils/messages.js';
 import {
@@ -20,8 +21,9 @@ import {
   getQuestionComponent,
   MAX_LINK_BUTTONS,
 } from '../components/components.js';
+import { getQuestionNames } from './api.js';
 import { getButtonLinks, getNormalizedUrl } from './links.js';
-import { getClosestQuestion } from './search.js';
+import { getClosestQuestion, missingEntryOutcome } from './search.js';
 
 export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
   data: new SlashCommandBuilder()
@@ -43,17 +45,22 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
     const user = interaction.options.getUser('user');
 
     const parsedKeyword = Number(keyword);
-    const question = await getClosestQuestion(
+    const query =
       Number.isSafeInteger(parsedKeyword) && parsedKeyword > 0
         ? parsedKeyword
-        : keyword,
-    );
+        : keyword;
+    const question = await getClosestQuestion(query);
 
     if (question === null) {
       await interaction.editReply(commandErrors.faqNotFound);
+      recordResult(interaction, {
+        outcome: missingEntryOutcome(await getQuestionNames(), query),
+      });
 
       return;
     }
+
+    recordResult(interaction, { item: question.name, outcome: 'ok' });
 
     const title = heading(question.name, HeadingLevel.Two);
     const mention = user ? commandResponseFunctions.commandFor(user.id) : '';

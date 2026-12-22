@@ -5,6 +5,7 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
+import { recordResult } from '@/common/services/interactionResult.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getCalendarComponent } from '@/modules/calendar/components/components.js';
 import { getCalendar } from '@/modules/calendar/utils/data.js';
@@ -24,6 +25,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   const events = getCalendar();
 
   if (events === null) {
+    recordResult(interaction, { outcome: 'unavailable' });
     await interaction.editReply(commandErrors.dataFetchFailed);
 
     return;

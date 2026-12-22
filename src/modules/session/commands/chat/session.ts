@@ -5,6 +5,10 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
+import {
+  missingOutcome,
+  recordResult,
+} from '@/common/services/interactionResult.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getSessionComponent } from '@/modules/session/components/components.js';
 import { getSessions } from '@/modules/session/utils/data.js';
@@ -38,11 +42,15 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   );
 
   if (information === undefined) {
+    recordResult(interaction, {
+      outcome: missingOutcome(Object.keys(getSessions())),
+    });
     await interaction.editReply(commandErrors.sessionNotFound);
 
     return;
   }
 
+  recordResult(interaction, { item: information[0], outcome: 'ok' });
   await interaction.editReply({
     ...allowedMentions(user ? [user.id] : []),
     components: [

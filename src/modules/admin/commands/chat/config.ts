@@ -10,6 +10,7 @@ import { createChatCommandChoices } from '@/common/commands/chat.js';
 import { executeSubcommand } from '@/common/commands/subcommands.js';
 import { logger } from '@/common/logger/index.js';
 import { Role } from '@/common/schemas/Role.js';
+import { recordResult } from '@/common/services/interactionResult.js';
 import { fitsJsonCodeBlock } from '@/common/utils/limits.js';
 import { runSafely } from '@/common/utils/runSafely.js';
 import {
@@ -189,6 +190,7 @@ const handleConfigSet = async (interaction: ChatInputCommandInteraction) => {
   const rawNewConfig = await setConfigProperty(key, parsedValue.data, guildId);
 
   if (rawNewConfig === null) {
+    recordResult(interaction, { outcome: 'error' });
     await interaction.editReply(commandErrors.configurationSavingFailed);
 
     return;
@@ -253,6 +255,10 @@ const handleConfigReload = async (interaction: ChatInputCommandInteraction) => {
     ...(configReloaded ? [] : [commandErrors.configurationReloadFailed]),
     ...(dataReloaded ? [] : [commandErrors.dataReloadFailed]),
   ];
+
+  if (failures.length > 0) {
+    recordResult(interaction, { outcome: 'error' });
+  }
 
   await interaction.editReply(
     failures.length === 0

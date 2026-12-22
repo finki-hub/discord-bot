@@ -3,6 +3,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { recordResult } from '@/common/services/interactionResult.js';
 import { getRandomQuote } from '@/modules/misc/utils/data.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
@@ -14,6 +15,10 @@ export const data = new SlashCommandBuilder()
 
 export const execute = (interaction: ChatInputCommandInteraction) => {
   const randomQuote = getRandomQuote();
+
+  if (randomQuote === undefined) {
+    recordResult(interaction, { outcome: 'unavailable' });
+  }
 
   return interaction.editReply(randomQuote ?? commandErrors.dataFetchFailed);
 };

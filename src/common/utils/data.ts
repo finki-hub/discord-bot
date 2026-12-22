@@ -5,6 +5,7 @@ import path from 'node:path';
 import { z, type ZodType } from 'zod';
 
 import { logger } from '@/common/logger/index.js';
+import { trackDataReloadFailed } from '@/common/services/analytics.js';
 import { getDirectusUrl, getSnapshotDir } from '@/configuration/environment.js';
 
 const DATA_FETCH_TIMEOUT_MS = 30_000;
@@ -102,7 +103,13 @@ const useFetched = async <T>(
   raw: string,
   options: LoadJsonFromUrlOptions<T>,
 ) => {
-  await useContent(raw, options);
+  try {
+    await useContent(raw, options);
+  } catch (error) {
+    trackDataReloadFailed(options.label, 'parse');
+    throw error;
+  }
+
   await saveSnapshot(options.url, raw);
   logger.info(`${options.label} data reloaded`);
 };
@@ -115,6 +122,7 @@ const fetchContent = async ({
     return await fetchJsonFromUrl(url);
   } catch (error) {
     logger.error(`Failed fetching ${label}\n${String(error)}`);
+    trackDataReloadFailed(label, 'fetch');
     throw error;
   }
 };

@@ -11,78 +11,59 @@ import {
   getQuestionNames,
 } from './api.js';
 
-export const getClosestQuestion = async (question: number | string) => {
-  const isNumber = typeof question === 'number';
+const closestName = (names: string[], query: string) => {
+  const transformedNames = createTransliterationSearchMap(names);
 
+  const fuse = new Fuse(Object.keys(transformedNames), {
+    includeScore: true,
+    threshold: 0.4,
+  });
+
+  const closestLatinName = fuse.search(query)[0]?.item;
+
+  return closestLatinName === undefined
+    ? undefined
+    : transformedNames[closestLatinName];
+};
+
+export const getClosestQuestion = async (question: number | string) => {
   // People count from 1, as /questions does, and the API from 0.
-  if (isNumber) {
+  if (typeof question === 'number') {
     return getNthQuestion(question - 1);
   }
 
   const questions = await getQuestionNames();
 
-  if (questions === null) {
-    return null;
-  }
-
-  const transformedQuestionNames = createTransliterationSearchMap(questions);
-
-  const fuse = new Fuse(Object.keys(transformedQuestionNames), {
-    includeScore: true,
-    threshold: 0.4,
-  });
-
-  const result = fuse.search(question);
-
-  if (result.length === 0) {
-    return null;
-  }
-
-  const closestLatinQuestion = result[0]?.item;
-
-  if (closestLatinQuestion === undefined) {
-    return null;
-  }
-
-  const closestQuestion = transformedQuestionNames[closestLatinQuestion];
-
-  return getQuestion(closestQuestion);
+  return questions === null
+    ? null
+    : getQuestion(closestName(questions, question));
 };
 
 export const getClosestLink = async (link: number | string) => {
-  const isNumber = typeof link === 'number';
-
   // People count from 1, as /links does, and the API from 0.
-  if (isNumber) {
+  if (typeof link === 'number') {
     return getNthLink(link - 1);
   }
 
   const links = await getLinkNames();
 
-  if (links === null) {
-    return null;
+  return links === null ? null : getLink(closestName(links, link));
+};
+
+// Why a question or link did not come back: `names` are the ones there are, or
+// null when they could not be read either.
+export const missingEntryOutcome = (
+  names: null | string[],
+  query: number | string,
+) => {
+  if (names === null) {
+    return 'unavailable';
   }
 
-  const transformedLinkNames = createTransliterationSearchMap(links);
+  const exists =
+    typeof query === 'number'
+      ? query <= names.length
+      : closestName(names, query) !== undefined;
 
-  const fuse = new Fuse(Object.keys(transformedLinkNames), {
-    includeScore: true,
-    threshold: 0.4,
-  });
-
-  const result = fuse.search(link);
-
-  if (result.length === 0) {
-    return null;
-  }
-
-  const closestLatinLink = result[0]?.item;
-
-  if (closestLatinLink === undefined) {
-    return null;
-  }
-
-  const closestLink = transformedLinkNames[closestLatinLink];
-
-  return getLink(closestLink);
+  return exists ? 'unavailable' : 'not_found';
 };

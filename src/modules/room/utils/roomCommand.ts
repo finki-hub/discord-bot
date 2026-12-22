@@ -5,6 +5,10 @@ import {
 } from 'discord.js';
 
 import { getMentionComponent } from '@/common/components/mention.js';
+import {
+  missingOutcome,
+  recordResult,
+} from '@/common/services/interactionResult.js';
 import { getRooms, getRoomTimetable } from '@/modules/room/utils/data.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
@@ -39,7 +43,10 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
       (cl) => cl.name.toLowerCase() === roomName.toLowerCase(),
     );
 
-    if (rooms.length === 0) {
+    const [firstRoom] = rooms;
+
+    if (firstRoom === undefined) {
+      recordResult(interaction, { outcome: missingOutcome(getRooms()) });
       await interaction.editReply({
         content: commandErrors.roomNotFound,
       });
@@ -47,6 +54,7 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
       return;
     }
 
+    recordResult(interaction, { item: firstRoom.name, outcome: 'ok' });
     await interaction.editReply({
       components: [
         ...(user ? [getMentionComponent(user)] : []),
