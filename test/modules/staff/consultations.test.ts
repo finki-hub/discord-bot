@@ -43,6 +43,7 @@ describe('the staff card consultations', () => {
     active: true,
     cabinet: '209',
     email: 'vesna.dimitrova@finki.ukim.mk',
+    id: 1,
     name: 'Весна Димитрова',
     position: 'Редовен професор',
     title: 'д-р',
@@ -98,6 +99,7 @@ describe('a staff member without an email', () => {
   test('parses from null, a blank or no value, and the card leaves it out', () => {
     const base = {
       active: true,
+      id: 1,
       name: 'Мануел Трајчев',
       position: 'Демонстратор',
       title: 'дипл. инж.',
@@ -120,6 +122,7 @@ describe('a staff member without an email', () => {
       StaffSchema.parse({
         active: true,
         email: 'not an email',
+        id: 1,
         name: 'Име',
         position: 'Доцент',
         title: 'д-р',
@@ -131,6 +134,7 @@ describe('a staff member without an email', () => {
 describe('the photo of a staff member', () => {
   const base = {
     active: true,
+    id: 1,
     name: 'Име',
     position: 'Доцент',
     title: '',

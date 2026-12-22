@@ -3,6 +3,10 @@ import {
   schedulePeriodicReload,
 } from '@/common/utils/data.js';
 import {
+  CURRENT_TIMETABLE,
+  getTimetableUrl,
+} from '@/common/utils/timetables.js';
+import {
   type Room,
   RoomClassSchema,
   RoomSchema,
@@ -36,7 +40,7 @@ const reloadClassrooms = async () => {
       filter: {
         classroom: { _nempty: true },
         room: { _nnull: true },
-        timetable: { hidden: { _eq: false }, main: { _eq: true } },
+        timetable: CURRENT_TIMETABLE,
       },
       label: 'classrooms',
       onLoaded: (data: Array<{ classroom: string; room: number }>) => {
@@ -84,5 +88,5 @@ export const getRoomTimetable = ({ id }: Room) => {
 
   return classroom === undefined
     ? undefined
-    : `https://timetables.finki-hub.com/?view=classroom&entity=${encodeURIComponent(classroom)}`;
+    : getTimetableUrl('classroom', classroom);
 };
