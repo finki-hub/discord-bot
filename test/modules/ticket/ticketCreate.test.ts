@@ -102,7 +102,7 @@ describe('createTicket', () => {
     mocks.getChannelsProperty.mockReturnValue('tickets-channel');
   });
 
-  test('posts the request as one card and lets its mentions add members', async () => {
+  test('mentions those who join in a message before the card', async () => {
     const add = vi.fn<(memberId: string) => Promise<void>>(async () => {});
     const send = vi.fn<(payload: unknown) => Promise<unknown>>(
       async () => ({}),
@@ -141,24 +141,30 @@ describe('createTicket', () => {
       }),
     );
     expect(add).not.toHaveBeenCalled();
-    expect(send).toHaveBeenCalledExactlyOnceWith({
-      allowedMentions: {
-        parse: [],
-        roles: ['staff-role'],
-        users: ['requester'],
-      },
-      components: [
-        getTicketRequestComponent('ticket-thread', {
-          description: 'Не можам да го отворам предметот.',
-          header: ticketMessageFunctions.ticketRequestHeader(
-            'Проблем со предметот',
-            'requester',
-            '<@&staff-role>',
-          ),
-        }),
+    expect(send.mock.calls).toEqual([
+      [
+        {
+          allowedMentions: {
+            parse: [],
+            roles: ['staff-role'],
+            users: ['requester'],
+          },
+          content: '-# Приватен тикет од <@requester> до <@&staff-role>',
+        },
       ],
-      flags: MessageFlags.IsComponentsV2,
-    });
+      [
+        {
+          allowedMentions: { parse: [] },
+          components: [
+            getTicketRequestComponent('ticket-thread', {
+              description: 'Не можам да го отворам предметот.',
+              title: 'Проблем со предметот',
+            }),
+          ],
+          flags: MessageFlags.IsComponentsV2,
+        },
+      ],
+    ]);
     expect(editReply).toHaveBeenCalledWith(
       'Креиран е Вашиот тикет: https://discord.com/channels/1/2',
     );
@@ -176,7 +182,6 @@ describe('ticket safeguards', () => {
       author: { bot: true },
       components: [],
       content: ticketMessageFunctions.ticketRequestHeader(
-        'Наслов',
         'requester',
         '<@&staff-role>',
       ),
@@ -314,7 +319,7 @@ describe('ticket safeguards', () => {
 describe('closing a ticket', () => {
   const card = getTicketRequestComponent('ticket-thread', {
     description: 'Опис',
-    header: 'Наслов',
+    title: 'Наслов',
   }).toJSON();
   const row = card.components.at(-1) as APIMessageTopLevelComponent;
 

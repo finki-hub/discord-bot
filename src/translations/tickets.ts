@@ -18,8 +18,8 @@ export const ticketMessageFunctions = {
   ticketInactivityWarning: (days: number) =>
     `⚠️ Овој тикет ќе биде автоматски затворен за ${days} ${days === 1 ? 'ден' : 'дена'} доколку нема нови пораки.`,
   ticketLink: (ticketLink: string) => `Креиран е Вашиот тикет: ${ticketLink}`,
-  ticketRequestHeader: (title: string, userId: string, roles: string) =>
-    `## ${title}\n${TICKET_REQUEST_MARKER} ${userMention(userId)} до ${roles}`,
+  ticketRequestHeader: (userId: string, roles: string) =>
+    `${TICKET_REQUEST_MARKER} ${userMention(userId)} до ${roles}`,
   ticketSendMessage: (ticketList: string) =>
     `# Тикети\nДоколку имате некакво прашање, проблем, предлог, поплака или слично, може да испратите **приватен** тикет до надлежните луѓе. Изберете го типот на тикетот и напишете го Вашето образложение. Ќе добиете одговор во најбрз можен рок.\n\nМожете да испратите тикет до:\n${ticketList}`,
   ticketStarted: (roles: string) => `${roles} Креиран е тикет до Вас.`,

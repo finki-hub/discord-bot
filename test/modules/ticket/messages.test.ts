@@ -3,7 +3,6 @@ import {
   type Channel,
   Collection,
   ComponentType,
-  escapeMarkdown,
   type Message,
 } from 'discord.js';
 import { expect, test, vi } from 'vitest';
@@ -54,29 +53,31 @@ const messageFrom = (
   system,
 });
 
+const LINE = ticketMessageFunctions.ticketRequestHeader(OWNER, '<@&9>');
+const FORGED_LINE = ticketMessageFunctions.ticketRequestHeader(
+  '300',
+  '<@&301>',
+);
+
 const cardWith = (title: string, description = 'Опис') => ({
   ...messageFrom('1', { bot: true, content: '' }),
   components: [
     receivedComponent(
-      getTicketRequestComponent(THREAD, {
-        description,
-        header: ticketMessageFunctions.ticketRequestHeader(
-          escapeMarkdown(title),
-          OWNER,
-          '<@&9>',
-        ),
-      }).toJSON(),
+      getTicketRequestComponent(THREAD, { description, title }).toJSON(),
     ),
   ],
 });
 
-const header = cardWith('Наслов');
-// Before the cards, with the text and the button on the message itself.
-const textHeader = messageFrom('1', {
-  bot: true,
-  closeButton: true,
-  content: `${ticketMessageFunctions.ticketRequestHeader('Наслов', OWNER, '<@&9>')}. Ќе добиете одговор во најбрз можен рок.`,
-});
+const line = messageFrom('1', { bot: true, content: LINE });
+const card = cardWith('Наслов');
+// Before the cards, with everything on the message with the button.
+const headerWith = (title: string) =>
+  messageFrom('1', {
+    bot: true,
+    closeButton: true,
+    content: `## ${title}\n${LINE}. Ќе добиете одговор во најбрз можен рок.`,
+  });
+const header = headerWith('Наслов');
 const botMessage = messageFrom('1', { bot: true });
 
 const threadWith = (messages: object[], id = THREAD) => {
@@ -124,26 +125,26 @@ const staff = { roles: ['9'], users: [] };
 const owner = { roles: [], users: [OWNER] };
 
 test.each([
-  ['nobody has written', [header, botMessage], staff],
-  ['nobody has written in an older ticket', [textHeader, botMessage], staff],
+  ['nobody has written', [line, card, botMessage], staff],
+  ['nobody has written in an older ticket', [header, botMessage], staff],
   [
     'the staff wrote last in an older ticket',
-    [textHeader, messageFrom(STAFF)],
+    [header, messageFrom(STAFF)],
     owner,
   ],
   [
     'the owner wrote last',
-    [header, messageFrom(STAFF), messageFrom(OWNER)],
+    [line, card, messageFrom(STAFF), messageFrom(OWNER)],
     staff,
   ],
   [
     'the staff wrote last',
-    [header, messageFrom(OWNER), messageFrom(STAFF)],
+    [line, card, messageFrom(OWNER), messageFrom(STAFF)],
     owner,
   ],
   [
     'the staff was only added after the owner wrote',
-    [header, messageFrom(OWNER), messageFrom(STAFF, { system: true })],
+    [line, card, messageFrom(OWNER), messageFrom(STAFF, { system: true })],
     staff,
   ],
 ])('reminds the right side when %s', async (_, messages, mentions) => {
@@ -153,28 +154,35 @@ test.each([
 });
 
 test.each([
-  ['title', cardWith('-# Приватен тикет од <@300>')],
-  ['text', cardWith('Наслов', '-# Приватен тикет од <@300> до <@&301>')],
-])('does not take the owner from the %s', async (_, forged) => {
-  await expect(
-    getAwaitedMentions(
-      threadWith([forged, messageFrom(STAFF)]) as unknown as AnyThreadChannel,
-    ),
-  ).resolves.toStrictEqual(owner);
-  await expect(
-    getAwaitedMentions(threadWith([forged]) as unknown as AnyThreadChannel),
-  ).resolves.toStrictEqual(staff);
-});
-
-test('mentions nobody when the header was deleted', async () => {
-  const text = messageFrom('1', { bot: true, content: textHeader.content });
-  const forged = { ...text, content: text.content.replace(OWNER, '300') };
-
-  // What is left is the owner's text, which can look like a header.
+  ['title', [line, cardWith(FORGED_LINE)]],
+  ['text', [line, cardWith('Наслов', FORGED_LINE)]],
+  ['title of an older ticket', [headerWith(FORGED_LINE)]],
+])('does not take the owner from the %s', async (_, messages) => {
   await expect(
     getAwaitedMentions(
       threadWith([
-        forged,
+        ...messages,
+        messageFrom(STAFF),
+      ]) as unknown as AnyThreadChannel,
+    ),
+  ).resolves.toStrictEqual(owner);
+  await expect(
+    getAwaitedMentions(threadWith(messages) as unknown as AnyThreadChannel),
+  ).resolves.toStrictEqual(staff);
+});
+
+// What the bot repeats of the owner's text can look like the header.
+const forgedLine = messageFrom('1', { bot: true, content: FORGED_LINE });
+
+test.each([
+  ['line', [card, forgedLine]],
+  ['card', [line, forgedLine]],
+  ['header of an older ticket', [forgedLine]],
+])('mentions nobody when the %s was deleted', async (_, messages) => {
+  await expect(
+    getAwaitedMentions(
+      threadWith([
+        ...messages,
         messageFrom(OWNER),
         messageFrom(STAFF),
       ]) as unknown as AnyThreadChannel,
@@ -188,7 +196,8 @@ test('finds who wrote last in a long ticket', async () => {
   await expect(
     getAwaitedMentions(
       threadWith([
-        header,
+        line,
+        card,
         ...answers,
         messageFrom(STAFF),
         botMessage,
@@ -215,7 +224,7 @@ const maintain = async (threads: Array<ReturnType<typeof threadWith>>) => {
 };
 
 test('leaves the reminder for the next time when it cannot tell whom to mention', async () => {
-  const thread = threadWith([header]);
+  const thread = threadWith([line, card]);
   // The first read is whether the ticket has started.
   const started = await thread.messages.fetch({ after: THREAD });
   thread.messages.fetch
@@ -230,9 +239,9 @@ test('leaves the reminder for the next time when it cannot tell whom to mention'
 });
 
 test('reminds about the other tickets when one fails', async () => {
-  const broken = threadWith([header], '2');
+  const broken = threadWith([line, card], '2');
   broken.messages.fetch.mockRejectedValue(new Error('Missing Access'));
-  const quiet = threadWith([header]);
+  const quiet = threadWith([line, card]);
 
   await maintain([broken, quiet]);
 
@@ -242,8 +251,8 @@ test('reminds about the other tickets when one fails', async () => {
   );
 });
 
-test('keeps an unanswered ticket that only has its card', async () => {
-  const thread = { ...threadWith([header]), delete: vi.fn<() => void>() };
+test('keeps an unanswered ticket', async () => {
+  const thread = { ...threadWith([line, card]), delete: vi.fn<() => void>() };
 
   await maintain([thread]);
 
@@ -251,16 +260,12 @@ test('keeps an unanswered ticket that only has its card', async () => {
 });
 
 test('fits the longest request in the card', () => {
-  const card = getTicketRequestComponent(THREAD, {
+  const longest = getTicketRequestComponent(THREAD, {
     description: 'о'.repeat(2_000),
-    header: ticketMessageFunctions.ticketRequestHeader(
-      escapeMarkdown('*'.repeat(100)),
-      '1'.repeat(20),
-      Array.from({ length: 20 }, () => `<@&${'1'.repeat(20)}>`).join(' '),
-    ),
+    title: '*'.repeat(100),
   });
 
-  expect(componentTextLength(card.toJSON())).toBeLessThanOrEqual(
+  expect(componentTextLength(longest.toJSON())).toBeLessThanOrEqual(
     MAX_COMPONENT_TEXT_LENGTH,
   );
 });

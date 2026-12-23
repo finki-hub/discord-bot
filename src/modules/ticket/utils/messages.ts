@@ -18,25 +18,12 @@ const ROLE_REGEX = /<@&(?<role>\d+)>/gu;
 export const isHumanMessage = (message: Message): boolean =>
   !message.author.bot && !message.system;
 
-// The header is the first text of the request's card. Before the cards it was the
-// message itself.
-const getHeaderText = ({ components, content }: Message): string => {
-  const card = components.find(
-    (component) => component.type === ComponentType.Container,
-  );
-  const text = card?.components.find(
-    (component) => component.type === ComponentType.TextDisplay,
-  );
-
-  return text?.content ?? content;
-};
-
 // Older modal tickets carry the footer embed; newer ones carry a text marker.
 // Role mentions are not a reliable signal: Discord and the role cache can both
 // drop them, and an unrecognized ticket is deleted as abandoned.
 export const isTicketRequest = (message: Message): boolean =>
   message.author.bot &&
-  (getHeaderText(message).includes(TICKET_REQUEST_MARKER) ||
+  (message.content.includes(TICKET_REQUEST_MARKER) ||
     message.embeds.some(
       (embed) => embed.footer?.text === TICKET_REQUEST_FOOTER,
     ));
@@ -88,15 +75,21 @@ export const disableButtons = (
 ): APIMessageTopLevelComponent[] =>
   message.components.map((component) => disableIn(component.toJSON()));
 
-// Who the ticket is from and to, as its header says. Only the header has the
-// close button: the bot also posts the owner's text, which can say anything.
-// The last marker counts, since the title before it is the owner's text too.
+// Who the ticket is from and to, as its header says. The bot can also repeat
+// what the owner wrote, so only the line before the card counts, or in a ticket
+// from before the cards the message with the close button. The last marker
+// counts, since there the title before it is the owner's text too.
 const readTicketHeader = (thread: AnyThreadChannel, earliest: Message[]) => {
   const customId = getTicketCloseButtonId(thread.id);
-  const message = earliest.find((candidate) =>
-    hasTicketCloseButton(candidate, customId),
+  const index = earliest.findIndex((message) =>
+    hasTicketCloseButton(message, customId),
   );
-  const content = message === undefined ? '' : getHeaderText(message);
+  const request = earliest[index];
+  const header =
+    request?.components[0]?.type === ComponentType.Container
+      ? earliest.slice(0, index).find((message) => isTicketRequest(message))
+      : request;
+  const content = header?.content ?? '';
   const marker = content.lastIndexOf(TICKET_REQUEST_MARKER);
 
   if (marker === -1) {

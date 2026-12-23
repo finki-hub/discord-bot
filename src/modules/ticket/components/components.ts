@@ -2,6 +2,7 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  escapeMarkdown,
   LabelBuilder,
   ModalBuilder,
   TextInputBuilder,
@@ -144,14 +145,14 @@ const getTicketCloseComponents = (ticketId: string) => {
   return [row];
 };
 
-// Its first text is the header, which maintenance reads back. The owner's text
-// is kept apart from it, as it can say anything.
 export const getTicketRequestComponent = (
   ticketId: string,
-  { description, header }: { description: string; header: string },
+  { description, title }: { description: string; title: string },
 ) =>
   createCard()
-    .addTextDisplayComponents((text) => text.setContent(header))
+    .addTextDisplayComponents((text) =>
+      text.setContent(`## ${escapeMarkdown(title)}`),
+    )
     .addSeparatorComponents(sectionDivider())
     .addTextDisplayComponents((text) => text.setContent(description))
     .addSeparatorComponents(sectionDivider())

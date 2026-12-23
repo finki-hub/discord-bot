@@ -2,7 +2,6 @@ import {
   type AnyThreadChannel,
   ChannelType,
   type Collection,
-  escapeMarkdown,
   type Guild,
   type Message,
   MessageFlags,
@@ -193,28 +192,26 @@ const deleteTicketThread = async (
   }
 };
 
-const sendTicketRequest = async (
+const sendTicketMessages = async (
   ticketChannel: AnyThreadChannel,
   { interaction, options, ticketMetadata }: TicketRequest,
 ): Promise<void> => {
-  // The owner and the staff join through the mentions in the header. The owner's
-  // text can mention only them too.
+  // The owner and the staff join through these mentions. They are in a message of
+  // their own because Discord does not say that those in a card add anyone.
   await ticketChannel.send({
     allowedMentions: {
       parse: [],
       roles: ticketMetadata.roles,
       users: [interaction.user.id],
     },
-    components: [
-      getTicketRequestComponent(ticketChannel.id, {
-        description: options.description,
-        header: ticketMessageFunctions.ticketRequestHeader(
-          escapeMarkdown(options.title),
-          interaction.user.id,
-          ticketMetadata.roles.map((role) => roleMention(role)).join(' '),
-        ),
-      }),
-    ],
+    content: ticketMessageFunctions.ticketRequestHeader(
+      interaction.user.id,
+      ticketMetadata.roles.map((role) => roleMention(role)).join(' '),
+    ),
+  });
+  await ticketChannel.send({
+    allowedMentions: { parse: [] },
+    components: [getTicketRequestComponent(ticketChannel.id, options)],
     flags: MessageFlags.IsComponentsV2,
   });
 };
@@ -296,7 +293,7 @@ const createTicketThread = async (
   });
 
   try {
-    await sendTicketRequest(ticketChannel, request);
+    await sendTicketMessages(ticketChannel, request);
   } catch (error: unknown) {
     // Members join through the mentions, so a partial ticket may be
     // inaccessible and would block a retry through the active-ticket check.
