@@ -10,6 +10,7 @@ import {
 import { logger } from '@/common/logger/index.js';
 import { getMemberFromGuild } from '@/common/utils/guild.js';
 import { name as chatFeedbackButtonId } from '@/modules/chat/commands/button/chatFeedback.js';
+import { name as chatForgetButtonId } from '@/modules/chat/commands/button/chatForget.js';
 import { name as forgetCommandId } from '@/modules/chat/commands/chat/forget.js';
 import { FEEDBACK_REASON_ID as chatFeedbackReasonButtonId } from '@/modules/chat/utils/feedback.js';
 import { name as listCommandsButtonId } from '@/modules/list/commands/button/listCommands.js';
@@ -28,6 +29,8 @@ const nonDeferredCommands = new Set<string>([
   chatFeedbackButtonId,
   // Opens a modal, which cannot follow a deferred reply.
   chatFeedbackReasonButtonId,
+  // Updates the prompt that `/forget` replies with.
+  chatForgetButtonId,
   forgetCommandId,
   listCommandsButtonId,
   listLinksButtonId,

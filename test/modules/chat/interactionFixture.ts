@@ -1,11 +1,15 @@
-import { type ChatInputCommandInteraction, MessageFlags } from 'discord.js';
+import {
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  MessageFlags,
+} from 'discord.js';
 
 export type InteractionCall = {
   readonly kind: InteractionCallKind;
   readonly payload: unknown;
 };
 export type InteractionCallKind =
-  'defer' | 'delete' | 'edit' | 'followUp' | 'reply';
+  'defer' | 'delete' | 'edit' | 'followUp' | 'reply' | 'update';
 export type InteractionState = {
   deferred: boolean;
   ephemeral: boolean;
@@ -83,6 +87,19 @@ export const fakeInteraction = (
   } as unknown as ChatInputCommandInteraction;
 
   return { interaction, state };
+};
+
+export const fakeButton = (customId: string, userId: string) => {
+  const { interaction, state } = fakeInteraction(customId, '', userId);
+  Object.assign(interaction, {
+    update: (payload: unknown) => {
+      state.replied = true;
+      state.calls.push({ kind: 'update', payload });
+      return Promise.resolve();
+    },
+  });
+
+  return { interaction: interaction as unknown as ButtonInteraction, state };
 };
 
 export const callsOf = (

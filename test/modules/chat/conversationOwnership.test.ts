@@ -7,8 +7,8 @@ import type * as Feedback from '@/modules/chat/utils/feedback.js';
 import type * as Requests from '@/modules/chat/utils/requests.js';
 
 import { getOrInsert } from '@/common/utils/maps.js';
+import { execute as forget } from '@/modules/chat/commands/button/chatForget.js';
 import { execute as ask } from '@/modules/chat/commands/chat/ask.js';
-import { execute as forget } from '@/modules/chat/commands/chat/forget.js';
 import {
   forgetConversations,
   registerConversation,
@@ -17,7 +17,11 @@ import { forgetFeedbackContexts } from '@/modules/chat/utils/feedback.js';
 import { handleChatMessage } from '@/modules/chat/utils/reply.js';
 import { commandResponses } from '@/translations/commands.js';
 
-import { fakeInteraction, requestUrl } from './interactionFixture.js';
+import {
+  fakeButton,
+  fakeInteraction,
+  requestUrl,
+} from './interactionFixture.js';
 
 const A = 'account-a-discord';
 const B = 'account-b-discord';
@@ -210,7 +214,7 @@ test.each([false, true])(
     expect(exchanges.get(aId)?.prompts).toEqual(['A initial', 'A followup']);
     expect(exchanges.get(bId)?.prompts).toEqual(['B first', 'B second']);
 
-    await forget(fakeInteraction('forget', '', A).interaction);
+    await forget(fakeButton('chatForget', A).interaction);
     expect(exchanges.has(aId)).toBe(false);
     expect(exchanges.get(bId)?.prompts).toEqual(['B first', 'B second']);
     await handleChatMessage(

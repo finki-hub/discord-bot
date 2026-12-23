@@ -20,6 +20,7 @@ export const labels = {
   credits: 'Кредити',
   cycle: 'Циклус',
   deactivated: 'Деактивиран',
+  deleteChats: 'Избриши ги разговорите',
   denars: 'ден.',
   downloadSchedule: 'Преземи распоред',
   electiveFor: 'Изборен на',
