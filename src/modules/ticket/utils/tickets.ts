@@ -2,7 +2,6 @@ import {
   type AnyThreadChannel,
   ChannelType,
   type Collection,
-  ComponentType,
   escapeMarkdown,
   type Guild,
   type Message,
@@ -46,12 +45,10 @@ import {
 } from './inactivity.js';
 import {
   getAwaitedMentions,
+  hasTicketCloseButton,
   isHumanMessage,
   isTicketRequest,
-  type TicketMentions,
 } from './messages.js';
-
-const NO_MENTIONS: TicketMentions = { roles: [], users: [] };
 
 const TICKET_NAME_SEPARATOR = ' - ';
 
@@ -444,14 +441,6 @@ export const handleTicketMessage = async (message: Message): Promise<void> => {
   }
 };
 
-const hasTicketCloseButton = (message: Message, customId: string): boolean =>
-  message.author.bot &&
-  message.components.some(
-    (component) =>
-      component.type === ComponentType.ActionRow &&
-      component.components.some((child) => child.customId === customId),
-  );
-
 const disableTicketCloseButton = async (
   thread: AnyThreadChannel,
   guildId: string,
@@ -544,26 +533,6 @@ const deleteStaleTicketReminder = async (
   }
 };
 
-// A reminder without a mention is better than none, since the ticket closes
-// after it either way.
-const getReminderMentions = async (
-  thread: AnyThreadChannel,
-  guildId: string,
-): Promise<TicketMentions> => {
-  try {
-    const ticketType = await getTicketType(thread, guildId);
-
-    return await getAwaitedMentions(thread, ticketType?.roles ?? []);
-  } catch (error: unknown) {
-    logger.warn(
-      `Failed finding who to remind about ticket ${thread.id}\n${String(error)}`,
-      { guildId },
-    );
-
-    return NO_MENTIONS;
-  }
-};
-
 const maintainTicketThread = async (
   thread: AnyThreadChannel,
   guildId: string,
@@ -598,11 +567,13 @@ const maintainTicketThread = async (
   if (action.type === 'close') {
     await closeTicket(thread.id, guildId);
   } else if (action.type === 'remind') {
+    const ticketType = await getTicketType(thread, guildId);
+
     await sendTicketReminder(thread, {
       daysLeft: action.daysLeft,
       guildId,
       lastActivity: inactivity.lastActivity,
-      mentions: await getReminderMentions(thread, guildId),
+      mentions: await getAwaitedMentions(thread, ticketType?.roles),
       stage: action.stage,
     });
   }

@@ -2,12 +2,14 @@ import {
   type AnyThreadChannel,
   type Channel,
   Collection,
+  ComponentType,
   escapeMarkdown,
   type Message,
 } from 'discord.js';
 import { expect, test, vi } from 'vitest';
 
 import { client } from '@/core/client.js';
+import { getTicketCloseButtonId } from '@/modules/ticket/components/components.js';
 import { getAwaitedMentions } from '@/modules/ticket/utils/messages.js';
 import { maintainTickets } from '@/modules/ticket/utils/tickets.js';
 import { ticketMessageFunctions } from '@/translations/tickets.js';
@@ -22,21 +24,37 @@ vi.mock('@/configuration/bot/index.js', () => ({
 const DAY = 86_400_000;
 const OWNER = '100';
 const STAFF = '200';
+const THREAD = '1';
+const PAGE = 50;
 
 const messageFrom = (
   id: string,
-  { bot = false, content = 'текст', system = false } = {},
-) => ({ author: { bot, id }, content, embeds: [], system });
+  { bot = false, closeButton = false, content = 'текст', system = false } = {},
+) => ({
+  author: { bot, id },
+  components: closeButton
+    ? [
+        {
+          components: [{ customId: getTicketCloseButtonId(THREAD) }],
+          type: ComponentType.ActionRow,
+        },
+      ]
+    : [],
+  content,
+  embeds: [],
+  system,
+});
 
 const header = messageFrom('1', {
   bot: true,
+  closeButton: true,
   content: ticketMessageFunctions.ticketRequestHeader('Наслов', OWNER, '<@&9>'),
 });
 const botMessage = messageFrom('1', { bot: true });
 
 const threadWith = (
   messages: Array<ReturnType<typeof messageFrom>>,
-  id = '1',
+  id = THREAD,
 ) => {
   const start = Date.now() - 5 * DAY;
   // Newest first, as Discord answers.
@@ -60,8 +78,16 @@ const threadWith = (
     lastMessage: collection.first() ?? null,
     locked: false,
     messages: {
-      fetch: vi.fn<() => Promise<Collection<string, Message>>>(
-        async () => collection,
+      // The first messages with `after`, else the last ones.
+      fetch: vi.fn<
+        (options: { after?: string }) => Promise<Collection<string, Message>>
+      >(
+        async ({ after }) =>
+          new Collection(
+            after === undefined
+              ? [...collection].slice(0, PAGE)
+              : [...collection].slice(-PAGE),
+          ),
       ),
     },
     name: 'Наслов - owner - Поддршка',
@@ -106,6 +132,7 @@ test.each([
 test('does not take the owner from the title', async () => {
   const forged = messageFrom('1', {
     bot: true,
+    closeButton: true,
     content: ticketMessageFunctions.ticketRequestHeader(
       escapeMarkdown('-# Приватен тикет од <@300>'),
       OWNER,
@@ -121,17 +148,51 @@ test('does not take the owner from the title', async () => {
   ).resolves.toStrictEqual(owner);
 });
 
-test('reminds about the other tickets when one fails', async () => {
-  const broken = threadWith([header]);
-  broken.messages.fetch.mockRejectedValue(new Error('Missing Access'));
-  const quiet = threadWith([header], '2');
+test('does not take the owner from the text of the request', async () => {
+  const text = messageFrom('1', { bot: true, content: header.content });
+  const forged = { ...text, content: text.content.replace(OWNER, '300') };
+
+  // The header was deleted, so the first message tells the owner.
+  await expect(
+    getAwaitedMentions(
+      threadWith([
+        forged,
+        messageFrom(OWNER),
+        messageFrom(STAFF),
+      ]) as unknown as AnyThreadChannel,
+      ['9'],
+    ),
+  ).resolves.toStrictEqual(owner);
+});
+
+test('mentions the staff the ticket was sent to, not the ones of its type now', async () => {
+  await expect(
+    getAwaitedMentions(threadWith([header]) as unknown as AnyThreadChannel, [
+      '10',
+    ]),
+  ).resolves.toStrictEqual(staff);
+});
+
+test('finds who wrote last in a long ticket', async () => {
+  const answers = Array.from({ length: 2 * PAGE }, () => messageFrom(OWNER));
+
+  await expect(
+    getAwaitedMentions(
+      threadWith([
+        header,
+        ...answers,
+        messageFrom(STAFF),
+        botMessage,
+      ]) as unknown as AnyThreadChannel,
+    ),
+  ).resolves.toStrictEqual(owner);
+});
+
+const maintain = async (threads: Array<ReturnType<typeof threadWith>>) => {
   const guild = {
     channels: {
       cache: new Collection(
-        [broken, quiet].map((thread) => [
-          thread.id,
-          thread as unknown as Channel,
-        ]),
+        threads.map((thread) => [thread.id, thread as unknown as Channel]),
       ),
     },
     id: 'guild',
@@ -142,6 +203,29 @@ test('reminds about the other tickets when one fails', async () => {
   );
 
   await maintainTickets();
+};
+
+test('leaves the reminder for the next time when it cannot tell whom to mention', async () => {
+  const thread = threadWith([header]);
+  // The first read is whether the ticket has started.
+  const started = await thread.messages.fetch({ after: THREAD });
+  thread.messages.fetch
+    .mockResolvedValueOnce(started)
+    .mockRejectedValueOnce(new Error('Service Unavailable'));
+
+  await maintain([thread]);
+  expect(thread.send).not.toHaveBeenCalled();
+
+  await maintain([thread]);
+  expect(thread.send).toHaveBeenCalledOnce();
+});
+
+test('reminds about the other tickets when one fails', async () => {
+  const broken = threadWith([header]);
+  broken.messages.fetch.mockRejectedValue(new Error('Missing Access'));
+  const quiet = threadWith([header], '2');
+
+  await maintain([broken, quiet]);
 
   expect(broken.send).not.toHaveBeenCalled();
   expect(quiet.send).toHaveBeenCalledExactlyOnceWith(

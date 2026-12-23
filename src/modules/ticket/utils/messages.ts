@@ -1,5 +1,6 @@
-import type { AnyThreadChannel, Message } from 'discord.js';
+import { type AnyThreadChannel, ComponentType, type Message } from 'discord.js';
 
+import { getTicketCloseButtonId } from '../components/components.js';
 import {
   TICKET_REQUEST_FOOTER,
   TICKET_REQUEST_MARKER,
@@ -7,6 +8,7 @@ import {
 } from './constants.js';
 
 const OWNER_REGEX = /^ <@(?<owner>\d+)>/u;
+const ROLE_REGEX = /<@&(?<role>\d+)>/gu;
 
 export const isHumanMessage = (message: Message): boolean =>
   !message.author.bot && !message.system;
@@ -24,21 +26,40 @@ export const isTicketRequest = (message: Message): boolean =>
 const byTime = (a: Message, b: Message) =>
   a.createdTimestamp - b.createdTimestamp;
 
-// Who opened the ticket: the request header names them. The older tickets
-// without one start with their first message. The last marker counts, since the
-// title before it is the owner's own text.
-const getTicketOwnerId = (earliest: Message[]): string | undefined => {
-  for (const { author, content } of earliest) {
-    const marker = author.bot ? content.lastIndexOf(TICKET_REQUEST_MARKER) : -1;
+export const hasTicketCloseButton = (
+  message: Message,
+  customId: string,
+): boolean =>
+  message.author.bot &&
+  message.components.some(
+    (component) =>
+      component.type === ComponentType.ActionRow &&
+      component.components.some((child) => child.customId === customId),
+  );
 
-    if (marker !== -1) {
-      return OWNER_REGEX.exec(
-        content.slice(marker + TICKET_REQUEST_MARKER.length),
-      )?.groups?.['owner'];
-    }
+// Who the ticket is from and to, as its header says. Only the header has the
+// close button: the bot also posts the owner's text, which can say anything.
+// The last marker counts, since the title before it is the owner's text too.
+const readTicketHeader = (thread: AnyThreadChannel, earliest: Message[]) => {
+  const customId = getTicketCloseButtonId(thread.id);
+  const content = earliest.find((message) =>
+    hasTicketCloseButton(message, customId),
+  )?.content;
+  const marker = content?.lastIndexOf(TICKET_REQUEST_MARKER) ?? -1;
+
+  if (content === undefined || marker === -1) {
+    return null;
   }
 
-  return earliest.find((message) => isHumanMessage(message))?.author.id;
+  const text = content.slice(marker + TICKET_REQUEST_MARKER.length);
+
+  return {
+    ownerId: OWNER_REGEX.exec(text)?.groups?.['owner'],
+    roles: text
+      .matchAll(ROLE_REGEX)
+      .map(({ groups }) => groups?.['role'] ?? '')
+      .toArray(),
+  };
 };
 
 export type TicketMentions = {
@@ -47,10 +68,12 @@ export type TicketMentions = {
 };
 
 // Whose turn it is to write: the owner when somebody else wrote last, else the
-// staff, also when nobody has written since the request.
+// staff, also when nobody has written since the request. The older tickets
+// without a header start with their owner's message, and `typeRoles` are their
+// staff.
 export const getAwaitedMentions = async (
   thread: AnyThreadChannel,
-  staffRoles: string[],
+  typeRoles: string[] = [],
 ): Promise<TicketMentions> => {
   const [first, last] = await Promise.all([
     thread.messages.fetch({
@@ -64,11 +87,15 @@ export const getAwaitedMentions = async (
     ...earliest,
     ...last.values().toArray().toSorted(byTime),
   ].findLast((message) => isHumanMessage(message));
-  const ownerId = getTicketOwnerId(earliest);
+  const header = readTicketHeader(thread, earliest);
+  const ownerId =
+    header === null
+      ? earliest.find((message) => isHumanMessage(message))?.author.id
+      : header.ownerId;
 
   return latestHuman === undefined ||
     ownerId === undefined ||
     latestHuman.author.id === ownerId
-    ? { roles: staffRoles, users: [] }
+    ? { roles: header?.roles ?? typeRoles, users: [] }
     : { roles: [], users: [ownerId] };
 };
