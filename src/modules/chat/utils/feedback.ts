@@ -2,6 +2,7 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ComponentType,
   LabelBuilder,
   type Message,
   type MessageEditOptions,
@@ -111,6 +112,17 @@ export const buildFeedbackRow = (
       .setStyle(dislikeStyle),
   );
 };
+
+// Only chat answers carry the feedback buttons.
+export const isChatAnswer = ({ components }: Message): boolean =>
+  components.some(
+    (row) =>
+      row.type === ComponentType.ActionRow &&
+      row.components.some(
+        ({ customId }) =>
+          customId?.startsWith(`${FEEDBACK_BUTTON_ID}:`) === true,
+      ),
+  );
 
 // Offered with the private thanks for a dislike; only the asker can open it.
 export const buildFeedbackReasonRow = (responseId: string, askerId: string) =>

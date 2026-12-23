@@ -28,6 +28,8 @@ const chatStorageNotice =
   'Разговорите се зачувуваат за подобрување на ботот. Можеш да ги избришеш со /forget.';
 
 export const commandResponses = {
+  chatConversationLost:
+    'Овој разговор повеќе не може да продолжи. Постави го прашањето повторно со `/ask`.',
   chatStorageNotice,
   configurationReloaded: 'Конфигурацијата и податоците се освежени.',
   configurationReloading: 'Се освежуваат конфигурацијата и податоците...',

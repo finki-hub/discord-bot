@@ -1,4 +1,5 @@
 import {
+  ComponentType,
   type Message,
   type MessageEditOptions,
   MessageFlags,
@@ -9,6 +10,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 import type * as MessageUtils from '@/common/utils/messages.js';
 import type { SendPromptOptions } from '@/modules/chat/schemas/Chat.js';
+import type * as Feedback from '@/modules/chat/utils/feedback.js';
 import type * as Requests from '@/modules/chat/utils/requests.js';
 
 import { execute as ask } from '@/modules/chat/commands/chat/ask.js';
@@ -88,7 +90,8 @@ async function streamReply(
     },
   ] as unknown as Message[];
 }
-vi.mock('@/modules/chat/utils/feedback.js', () => ({
+vi.mock('@/modules/chat/utils/feedback.js', async (original) => ({
+  ...(await original<typeof Feedback>()),
   attachFeedbackButtons: mocks.attachFeedbackButtons,
   rememberFeedbackContext: mocks.rememberFeedbackContext,
 }));
@@ -135,9 +138,29 @@ const followUpMessage = (
     content,
     guild: null,
     guildId: 'reply-guild',
+    client: { user: { id: 'bot' } },
     id: `question-${content}`,
+    mentions: { repliedUser: null },
     reference: thread ? null : { messageId: reference },
   }) as unknown as Message;
+
+const replyToUnknownAnswer = ({
+  author = 'bot',
+  customId = 'chatFeedback:like:response:asker',
+} = {}) => {
+  const reply = vi.fn<(options: unknown) => Promise<void>>(async () => {});
+  const message = Object.assign(followUpMessage('old-answer', 'next'), {
+    client: { user: { id: 'bot' } },
+    fetchReference: async () => ({
+      components: [
+        { components: [{ customId }], type: ComponentType.ActionRow },
+      ],
+    }),
+    mentions: { repliedUser: { id: author } },
+    reply,
+  });
+  return { message, reply };
+};
 
 describe('conversation session lifecycle', () => {
   beforeEach(() => {
@@ -228,6 +251,26 @@ describe('conversation session lifecycle', () => {
       expect(getConversationHistory(thread ? root : 'answer-2')).toHaveLength(
         5,
       );
+    },
+  );
+
+  test('a reply to an answer from before a restart is told to ask again', async () => {
+    const { message, reply } = replyToUnknownAnswer();
+    await handleChatMessage(message);
+    expect(reply).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: commandResponses.chatConversationLost,
+      }),
+    );
+    expect(mocks.sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test.each([{ author: 'someone' }, { customId: 'pagination:next' }])(
+    'a reply to any other message is ignored: %o',
+    async (of) => {
+      const { message, reply } = replyToUnknownAnswer(of);
+      await handleChatMessage(message);
+      expect(reply).not.toHaveBeenCalled();
     },
   );
 

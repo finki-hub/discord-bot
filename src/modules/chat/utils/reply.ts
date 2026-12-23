@@ -30,7 +30,11 @@ import {
   rememberConversationParticipant,
 } from './conversation.js';
 import { messageDiscordContext } from './discordContext.js';
-import { attachFeedbackButtons, rememberFeedbackContext } from './feedback.js';
+import {
+  attachFeedbackButtons,
+  isChatAnswer,
+  rememberFeedbackContext,
+} from './feedback.js';
 import { resolveChatUser } from './identity.js';
 import { beginChatOperations, conversationPrivacyKey } from './privacy.js';
 import {
@@ -195,6 +199,28 @@ const resolveConversation = (message: Message) => {
     : { conversationId, history, inChatThread, key };
 };
 
+// Conversations are kept in memory, so a reply to an answer from before a restart
+// cannot continue one. Says so instead of ignoring the question.
+const explainLostConversation = async (message: Message) => {
+  if (
+    message.reference === null ||
+    message.mentions.repliedUser?.id !== message.client.user.id
+  ) {
+    return;
+  }
+
+  try {
+    if (isChatAnswer(await message.fetchReference())) {
+      await message.reply({
+        allowedMentions: { repliedUser: false },
+        content: commandResponses.chatConversationLost,
+      });
+    }
+  } catch {
+    // Best-effort: the answer may be deleted or the channel closed to the bot.
+  }
+};
+
 export const handleChatMessage = async (message: Message) => {
   if (message.author.bot) {
     return;
@@ -202,6 +228,7 @@ export const handleChatMessage = async (message: Message) => {
 
   const conversation = resolveConversation(message);
   if (conversation === null) {
+    await explainLostConversation(message);
     return;
   }
 
