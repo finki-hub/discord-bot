@@ -1,15 +1,17 @@
 import {
+  type APIMessageTopLevelComponent,
   ChannelType,
   Collection,
-  ComponentType,
   type Guild,
   type Message,
+  MessageFlags,
   type ModalSubmitInteraction,
   type TextChannel,
 } from 'discord.js';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { logger } from '@/common/logger/index.js';
+import { getTicketRequestComponent } from '@/modules/ticket/components/components.js';
 import {
   getTicketNamesSchema,
   type Ticket,
@@ -17,6 +19,8 @@ import {
 } from '@/modules/ticket/schemas/Ticket.js';
 import { commandErrors } from '@/translations/commands.js';
 import { ticketMessageFunctions } from '@/translations/tickets.js';
+
+import { receivedComponent } from './receivedComponent.js';
 
 const mocks = vi.hoisted(() => ({
   getChannel: vi.fn<(channel: string, guildId: string) => TextChannel>(),
@@ -98,7 +102,7 @@ describe('createTicket', () => {
     mocks.getChannelsProperty.mockReturnValue('tickets-channel');
   });
 
-  test('posts the request as text and lets mentions add members', async () => {
+  test('posts the request as one card and lets its mentions add members', async () => {
     const add = vi.fn<(memberId: string) => Promise<void>>(async () => {});
     const send = vi.fn<(payload: unknown) => Promise<unknown>>(
       async () => ({}),
@@ -137,23 +141,23 @@ describe('createTicket', () => {
       }),
     );
     expect(add).not.toHaveBeenCalled();
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[0]?.[0]).toMatchObject({
+    expect(send).toHaveBeenCalledExactlyOnceWith({
       allowedMentions: {
         parse: [],
         roles: ['staff-role'],
         users: ['requester'],
       },
-      content: ticketMessageFunctions.ticketRequestHeader(
-        'Проблем со предметот',
-        'requester',
-        '<@&staff-role>',
-      ),
-    });
-    expect(send.mock.calls[0]?.[0]).toHaveProperty('components');
-    expect(send.mock.calls[1]?.[0]).toEqual({
-      allowedMentions: { parse: [] },
-      content: 'Не можам да го отворам предметот.',
+      components: [
+        getTicketRequestComponent('ticket-thread', {
+          description: 'Не можам да го отворам предметот.',
+          header: ticketMessageFunctions.ticketRequestHeader(
+            'Проблем со предметот',
+            'requester',
+            '<@&staff-role>',
+          ),
+        }),
+      ],
+      flags: MessageFlags.IsComponentsV2,
     });
     expect(editReply).toHaveBeenCalledWith(
       'Креиран е Вашиот тикет: https://discord.com/channels/1/2',
@@ -170,6 +174,7 @@ describe('ticket safeguards', () => {
   test('recognizes a text header without resolved role mentions', async () => {
     const header = {
       author: { bot: true },
+      components: [],
       content: ticketMessageFunctions.ticketRequestHeader(
         'Наслов',
         'requester',
@@ -307,33 +312,36 @@ describe('ticket safeguards', () => {
 });
 
 describe('closing a ticket', () => {
+  const card = getTicketRequestComponent('ticket-thread', {
+    description: 'Опис',
+    header: 'Наслов',
+  }).toJSON();
+  const row = card.components.at(-1) as APIMessageTopLevelComponent;
+
   test.each([
-    ['the header', 0],
-    ['the description', 1],
-  ])('disables a close button on %s', async (_position, buttonIndex) => {
-    const edits = [
-      vi.fn<(payload: unknown) => Promise<void>>(async () => {}),
-      vi.fn<(payload: unknown) => Promise<void>>(async () => {}),
-    ];
-    const messages = edits.map((edit, index) => ({
-      author: { bot: true },
-      components:
-        index === buttonIndex
-          ? [
-              {
-                components: [{ customId: 'ticketClose:ticket-thread' }],
-                type: ComponentType.ActionRow,
-              },
-            ]
-          : [],
-      edit,
-    }));
+    ['its card', card],
+    ['the message of an older ticket', row],
+  ])('disables only the close button of %s', async (_, component) => {
+    const edit = vi.fn<(payload: { components: unknown[] }) => Promise<void>>(
+      async () => {},
+    );
+    const otherEdit = vi.fn<() => Promise<void>>(async () => {});
     const thread = {
       id: 'ticket-thread',
       locked: false,
       messages: {
         fetch: async () =>
-          new Collection(messages.map((message, index) => [index, message])),
+          new Collection([
+            [1, { author: { bot: true }, components: [], edit: otherEdit }],
+            [
+              2,
+              {
+                author: { bot: true },
+                components: [receivedComponent(component)],
+                edit,
+              },
+            ],
+          ]),
       },
       send: async () => ({}),
       setArchived: async () => ({}),
@@ -346,10 +354,16 @@ describe('closing a ticket', () => {
 
     await closeTicket(thread.id, 'guild', 'closer');
 
-    expect(edits[buttonIndex]).toHaveBeenCalledExactlyOnceWith(
+    expect(otherEdit).not.toHaveBeenCalled();
+    expect(edit).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ allowedMentions: { parse: [] } }),
     );
-    expect(edits[1 - buttonIndex]).not.toHaveBeenCalled();
+    // The same but for the button.
+    expect(edit.mock.calls[0]?.[0].components).toEqual([
+      JSON.parse(
+        JSON.stringify(component).replace('"custom_id"', '"disabled":true,$&'),
+      ),
+    ]);
   });
 });
 

@@ -17,7 +17,10 @@ import { MAX_THREAD_NAME_LENGTH } from '@/modules/ticket/utils/constants.js';
 import { ticketCreateComponents } from '@/translations/components.js';
 import { emojis } from '@/translations/emojis.js';
 import { labels } from '@/translations/labels.js';
-import { ticketMessageFunctions } from '@/translations/tickets.js';
+import {
+  ticketMessageFunctions,
+  ticketMessages,
+} from '@/translations/tickets.js';
 
 import { type Ticket } from '../schemas/Ticket.js';
 
@@ -128,14 +131,10 @@ export const getTicketCreateModal = (ticketTypeId: string) =>
 export const getTicketCloseButtonId = (ticketId: string) =>
   `ticketClose:${ticketId}`;
 
-export const getTicketCloseComponents = (
-  ticketId: string,
-  disabled = false,
-) => {
+const getTicketCloseComponents = (ticketId: string) => {
   const row = new ActionRowBuilder<ButtonBuilder>();
   const button = new ButtonBuilder()
     .setCustomId(getTicketCloseButtonId(ticketId))
-    .setDisabled(disabled)
     .setLabel(labels.close)
     .setStyle(ButtonStyle.Danger)
     .setEmoji('🔒');
@@ -144,6 +143,22 @@ export const getTicketCloseComponents = (
 
   return [row];
 };
+
+// Its first text is the header, which maintenance reads back. The owner's text
+// is kept apart from it, as it can say anything.
+export const getTicketRequestComponent = (
+  ticketId: string,
+  { description, header }: { description: string; header: string },
+) =>
+  createCard()
+    .addTextDisplayComponents((text) => text.setContent(header))
+    .addSeparatorComponents(sectionDivider())
+    .addTextDisplayComponents((text) => text.setContent(description))
+    .addSeparatorComponents(sectionDivider())
+    .addTextDisplayComponents((text) =>
+      text.setContent(ticketMessages.ticketRequestHint),
+    )
+    .addActionRowComponents(getTicketCloseComponents(ticketId));
 
 export const getTicketCloseConfirmComponents = (ticketId: string) => {
   const row = new ActionRowBuilder<ButtonBuilder>();

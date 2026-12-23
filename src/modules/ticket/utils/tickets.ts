@@ -30,7 +30,7 @@ import {
 
 import {
   getTicketCloseButtonId,
-  getTicketCloseComponents,
+  getTicketRequestComponent,
 } from '../components/components.js';
 import { type Ticket } from '../schemas/Ticket.js';
 import {
@@ -44,6 +44,7 @@ import {
   sendTicketReminder,
 } from './inactivity.js';
 import {
+  disableButtons,
   getAwaitedMentions,
   hasTicketCloseButton,
   isHumanMessage,
@@ -192,28 +193,29 @@ const deleteTicketThread = async (
   }
 };
 
-const sendTicketMessages = async (
+const sendTicketRequest = async (
   ticketChannel: AnyThreadChannel,
   { interaction, options, ticketMetadata }: TicketRequest,
 ): Promise<void> => {
-  const components = getTicketCloseComponents(ticketChannel.id);
-
+  // The owner and the staff join through the mentions in the header. The owner's
+  // text can mention only them too.
   await ticketChannel.send({
     allowedMentions: {
       parse: [],
       roles: ticketMetadata.roles,
       users: [interaction.user.id],
     },
-    components,
-    content: ticketMessageFunctions.ticketRequestHeader(
-      escapeMarkdown(options.title),
-      interaction.user.id,
-      ticketMetadata.roles.map((role) => roleMention(role)).join(' '),
-    ),
-  });
-  await ticketChannel.send({
-    allowedMentions: { parse: [] },
-    content: options.description,
+    components: [
+      getTicketRequestComponent(ticketChannel.id, {
+        description: options.description,
+        header: ticketMessageFunctions.ticketRequestHeader(
+          escapeMarkdown(options.title),
+          interaction.user.id,
+          ticketMetadata.roles.map((role) => roleMention(role)).join(' '),
+        ),
+      }),
+    ],
+    flags: MessageFlags.IsComponentsV2,
   });
 };
 
@@ -294,7 +296,7 @@ const createTicketThread = async (
   });
 
   try {
-    await sendTicketMessages(ticketChannel, request);
+    await sendTicketRequest(ticketChannel, request);
   } catch (error: unknown) {
     // Members join through the mentions, so a partial ticket may be
     // inaccessible and would block a retry through the active-ticket check.
@@ -455,11 +457,10 @@ const disableTicketCloseButton = async (
       hasTicketCloseButton(message, customId),
     );
 
-    // Older tickets have the button on the user's text, and newer ones on the
-    // header. Neither should mention anyone again when edited.
+    // The edit should not mention anyone again.
     await closeMessage?.edit({
       allowedMentions: { parse: [] },
-      components: getTicketCloseComponents(thread.id, true),
+      components: disableButtons(closeMessage),
     });
   } catch (error: unknown) {
     logger.warn(
