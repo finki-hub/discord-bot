@@ -17,6 +17,7 @@ import {
 import { logger } from '@/common/logger/index.js';
 import { Channel } from '@/common/schemas/Channel.js';
 import { getChannel } from '@/common/services/channels.js';
+import { runSafely } from '@/common/utils/runSafely.js';
 import {
   getChannelsProperty,
   getTicketingProperty,
@@ -36,8 +37,6 @@ import { type Ticket } from '../schemas/Ticket.js';
 import {
   MAX_THREAD_NAME_LENGTH,
   TICKET_ABANDON_TIMEOUT_MILLISECONDS,
-  TICKET_REQUEST_FOOTER,
-  TICKET_REQUEST_MARKER,
   TICKET_START_LOOKBACK_LIMIT,
 } from './constants.js';
 import {
@@ -45,6 +44,14 @@ import {
   getInactivityContext,
   sendTicketReminder,
 } from './inactivity.js';
+import {
+  getAwaitedMentions,
+  isHumanMessage,
+  isTicketRequest,
+  type TicketMentions,
+} from './messages.js';
+
+const NO_MENTIONS: TicketMentions = { roles: [], users: [] };
 
 const TICKET_NAME_SEPARATOR = ' - ';
 
@@ -60,8 +67,11 @@ type TicketRequest = {
   ticketMetadata: Ticket;
 };
 
+// Who asks for a ticket, and where.
+type TicketRequester = Pick<ModalSubmitInteraction, 'guild' | 'user'>;
+
 const getTicketThreadSuffix = (
-  interaction: ModalSubmitInteraction,
+  interaction: TicketRequester,
   ticketMetadata: Ticket,
 ): string =>
   `${interaction.user.tag}${TICKET_NAME_SEPARATOR}${ticketMetadata.name}`;
@@ -103,19 +113,6 @@ const getTicketThreadName = (
     ? null
     : `${truncateThreadTitle(title, maxTitleLength)}${TICKET_NAME_SEPARATOR}${suffix}`;
 };
-
-const isHumanMessage = (message: Message): boolean =>
-  !message.author.bot && !message.system;
-
-// Older modal tickets carry the footer embed; newer ones carry a text marker.
-// Role mentions are not a reliable signal: Discord and the role cache can both
-// drop them, and an unrecognized ticket is deleted as abandoned.
-const isTicketRequest = (message: Message): boolean =>
-  message.author.bot &&
-  (message.content.includes(TICKET_REQUEST_MARKER) ||
-    message.embeds.some(
-      (embed) => embed.footer?.text === TICKET_REQUEST_FOOTER,
-    ));
 
 // Recent messages may all be the bot on a long ticket; the first user message
 // is near the start. A modal-created ticket is already started by its request,
@@ -165,7 +162,7 @@ export const getActiveTickets = async (
 };
 
 export const findActiveTicket = async (
-  interaction: ModalSubmitInteraction,
+  interaction: TicketRequester,
   ticketMetadata: Ticket,
 ): Promise<AnyThreadChannel | undefined> => {
   if (interaction.guild === null) {
@@ -483,21 +480,27 @@ const disableTicketCloseButton = async (
   }
 };
 
+// Resolves to whether the ticket is closed, which it is not when it cannot be
+// found.
 export const closeTicket = async (
   ticketId: string,
   guildId: string,
   closedBy?: string,
-) => {
+): Promise<boolean> => {
   const ticketsChannel = getChannel(Channel.Tickets, guildId);
 
   if (ticketsChannel?.type !== ChannelType.GuildText) {
-    return;
+    return false;
   }
 
   const ticketChannel = await resolveTicketThread(ticketsChannel, ticketId);
 
-  if (ticketChannel === null || ticketChannel.locked === true) {
-    return;
+  if (ticketChannel === null) {
+    return false;
+  }
+
+  if (ticketChannel.locked === true) {
+    return true;
   }
 
   try {
@@ -523,6 +526,8 @@ export const closeTicket = async (
   await ticketChannel.setArchived(true);
 
   logger.info(`Closed ticket ${ticketId}`);
+
+  return true;
 };
 
 const deleteStaleTicketReminder = async (
@@ -539,49 +544,67 @@ const deleteStaleTicketReminder = async (
   }
 };
 
-const maintainTicketThreads = async (
-  ticketThreads: Collection<string, AnyThreadChannel>,
+// A reminder without a mention is better than none, since the ticket closes
+// after it either way.
+const getReminderMentions = async (
+  thread: AnyThreadChannel,
   guildId: string,
-) => {
-  for (const thread of ticketThreads.values()) {
-    if (!(await hasTicketStarted(thread))) {
-      if (
-        thread.createdTimestamp !== null &&
-        Date.now() - thread.createdTimestamp >
-          TICKET_ABANDON_TIMEOUT_MILLISECONDS
-      ) {
-        await deleteTicketThread(thread, guildId);
-      }
+): Promise<TicketMentions> => {
+  try {
+    const ticketType = await getTicketType(thread, guildId);
 
-      continue;
+    return await getAwaitedMentions(thread, ticketType?.roles ?? []);
+  } catch (error: unknown) {
+    logger.warn(
+      `Failed finding who to remind about ticket ${thread.id}\n${String(error)}`,
+      { guildId },
+    );
+
+    return NO_MENTIONS;
+  }
+};
+
+const maintainTicketThread = async (
+  thread: AnyThreadChannel,
+  guildId: string,
+): Promise<void> => {
+  if (!(await hasTicketStarted(thread))) {
+    if (
+      thread.createdTimestamp !== null &&
+      Date.now() - thread.createdTimestamp > TICKET_ABANDON_TIMEOUT_MILLISECONDS
+    ) {
+      await deleteTicketThread(thread, guildId);
     }
 
-    const inactivity = await getInactivityContext(thread);
+    return;
+  }
 
-    if (inactivity === null) {
-      continue;
-    }
+  const inactivity = await getInactivityContext(thread);
 
-    if (inactivity.staleReminder !== null) {
-      await deleteStaleTicketReminder(inactivity.staleReminder, guildId);
-    }
+  if (inactivity === null) {
+    return;
+  }
 
-    const action = getInactivityAction({
+  if (inactivity.staleReminder !== null) {
+    await deleteStaleTicketReminder(inactivity.staleReminder, guildId);
+  }
+
+  const action = getInactivityAction({
+    lastActivity: inactivity.lastActivity,
+    lastReminderStage: inactivity.lastReminderStage,
+    now: Date.now(),
+  });
+
+  if (action.type === 'close') {
+    await closeTicket(thread.id, guildId);
+  } else if (action.type === 'remind') {
+    await sendTicketReminder(thread, {
+      daysLeft: action.daysLeft,
+      guildId,
       lastActivity: inactivity.lastActivity,
-      lastReminderStage: inactivity.lastReminderStage,
-      now: Date.now(),
+      mentions: await getReminderMentions(thread, guildId),
+      stage: action.stage,
     });
-
-    if (action.type === 'close') {
-      await closeTicket(thread.id, guildId);
-    } else if (action.type === 'remind') {
-      await sendTicketReminder(thread, {
-        daysLeft: action.daysLeft,
-        guildId,
-        lastActivity: inactivity.lastActivity,
-        stage: action.stage,
-      });
-    }
   }
 };
 
@@ -610,6 +633,13 @@ export const maintainTickets = async () => {
       continue;
     }
 
-    await maintainTicketThreads(ticketThreads, guild.id);
+    // One by one, and a ticket that fails does not keep the rest waiting.
+    for (const thread of ticketThreads.values()) {
+      await runSafely(
+        `Maintenance of ticket ${thread.id}`,
+        () => maintainTicketThread(thread, guild.id),
+        { guildId: guild.id },
+      );
+    }
   }
 };

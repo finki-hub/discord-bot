@@ -7,7 +7,9 @@ import {
   getTicketProperty,
 } from '@/configuration/bot/index.js';
 import { getTicketCreateModal } from '@/modules/ticket/components/components.js';
+import { findActiveTicket } from '@/modules/ticket/utils/tickets.js';
 import { commandErrors } from '@/translations/commands.js';
+import { ticketMessageFunctions } from '@/translations/tickets.js';
 
 export const name = 'ticketCreate';
 
@@ -72,6 +74,18 @@ export const execute = async (
   if (ticketMetadata.roles.length === 0) {
     await interaction.reply({
       content: commandErrors.noTicketMembers,
+      flags: MessageFlags.Ephemeral,
+    });
+
+    return;
+  }
+
+  // Before the form, so nobody writes a request that cannot be sent.
+  const existingTicket = await findActiveTicket(interaction, ticketMetadata);
+
+  if (existingTicket !== undefined) {
+    await interaction.reply({
+      content: ticketMessageFunctions.ticketExisting(existingTicket.url),
       flags: MessageFlags.Ephemeral,
     });
 
