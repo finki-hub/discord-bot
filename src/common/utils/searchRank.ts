@@ -1,5 +1,3 @@
-import Fuse from 'fuse.js';
-
 // What is searched, and the entry it stands for.
 export type SearchEntry = [term: string, value: string];
 
@@ -66,7 +64,7 @@ export const exactEntry = (entries: readonly SearchEntry[], text: string) => {
 };
 
 // The entry a text most likely means: the best one that has all its words, the
-// shortest first, else the closest one despite typos.
+// shortest first.
 export const closestEntry = (
   entries: readonly SearchEntry[],
   text: string,
@@ -93,11 +91,5 @@ export const closestEntry = (
     }
   }
 
-  if (best !== null) {
-    return best.value;
-  }
-
-  const fuse = new Fuse(entries, { keys: ['0'], threshold: 0.4 });
-
-  return fuse.search(text)[0]?.item[1] ?? null;
+  return best?.value ?? null;
 };

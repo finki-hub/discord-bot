@@ -16,8 +16,15 @@ import {
 import { getStaffComponent } from '@/modules/staff/components/components.js';
 import { getConsultations } from '@/modules/staff/utils/consultations.js';
 import { getStaff, getStaffTimetable } from '@/modules/staff/utils/data.js';
-import { getClosestStaff } from '@/modules/staff/utils/search.js';
-import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import {
+  getClosestStaff,
+  getNearestStaff,
+} from '@/modules/staff/utils/search.js';
+import {
+  commandDescriptions,
+  commandErrorFunctions,
+  commandErrors,
+} from '@/translations/commands.js';
 
 export const name = 'staff';
 
@@ -47,7 +54,12 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
 
   if (information === undefined) {
     recordResult(interaction, { outcome: missingOutcome(getStaff()) });
-    await interaction.editReply(commandErrors.staffNotFound);
+    await interaction.editReply(
+      commandErrorFunctions.withNearest(
+        commandErrors.staffNotFound,
+        getNearestStaff(professor),
+      ),
+    );
 
     return;
   }

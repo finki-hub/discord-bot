@@ -5,6 +5,7 @@ import { clearCourseSearch } from '@/modules/course/utils/cache.js';
 import {
   getClosestCourse,
   getCourseOptions,
+  getNearestCourses,
 } from '@/modules/course/utils/search.js';
 
 const { getCourseNameVariants } = vi.hoisted(() => ({
@@ -44,6 +45,12 @@ test.each([
   ['a course named in English', 'Data Science', 'Data Science'],
   ['a name in Latin', 'strukturno', 'Структурно програмирање'],
   ['a typo', 'структрно програмирање', 'Структурно програмирање'],
+  [
+    'another form of a word',
+    'структурното програмирање',
+    'Структурно програмирање',
+  ],
+  ['a number it does not have', 'оптимизација 3', null],
   ['words out of order', 'здравје спорт', 'Спорт и здравје'],
   ['something else', 'xyzxyzxyz', null],
   ['a blank', '  ', null],
@@ -56,6 +63,10 @@ test('suggests the course of an abbreviation first', () => {
     { name: 'Структурно програмирање', value: 'Структурно програмирање' },
     { name: 'Спорт и здравје', value: 'Спорт и здравје' },
   ]);
+});
+
+test('names the nearest courses to one that is not there', () => {
+  expect(getNearestCourses('оптимизација 3')).toStrictEqual(['Оптимизација']);
 });
 
 test('searches the new courses after a reload', () => {

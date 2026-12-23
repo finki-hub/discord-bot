@@ -7,6 +7,7 @@ import {
   setTransformedProfessors,
 } from '@/modules/staff/utils/cache.js';
 import { getStaff } from '@/modules/staff/utils/data.js';
+import { withoutTitles } from '@/modules/staff/utils/search.js';
 
 export const name = 'staff';
 
@@ -26,6 +27,9 @@ export const execute = async (interaction: AutocompleteInteraction) => {
   }
 
   await interaction.respond(
-    createAutocompleteOptions(transformedProfessors, focused.value),
+    createAutocompleteOptions(
+      transformedProfessors,
+      withoutTitles(focused.value),
+    ),
   );
 };

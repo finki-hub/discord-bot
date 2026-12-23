@@ -22,8 +22,15 @@ import {
   courseChannelText,
   getCourseDetails,
 } from '@/modules/course/utils/details.js';
-import { getClosestCourse } from '@/modules/course/utils/search.js';
-import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import {
+  getClosestCourse,
+  getNearestCourses,
+} from '@/modules/course/utils/search.js';
+import {
+  commandDescriptions,
+  commandErrorFunctions,
+  commandErrors,
+} from '@/translations/commands.js';
 
 export const name = 'course';
 
@@ -55,7 +62,12 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     recordResult(interaction, {
       outcome: missingOutcome(getCourseNameVariants()),
     });
-    await interaction.editReply(commandErrors.courseNotFound);
+    await interaction.editReply(
+      commandErrorFunctions.withNearest(
+        commandErrors.courseNotFound,
+        getNearestCourses(courseName),
+      ),
+    );
     return;
   }
 
