@@ -1,4 +1,9 @@
-import { type AnyThreadChannel, ComponentType, type Message } from 'discord.js';
+import {
+  type AnyThreadChannel,
+  type APIMessageTopLevelComponent,
+  ComponentType,
+  type Message,
+} from 'discord.js';
 
 import { getTicketCloseButtonId } from '../components/components.js';
 import {
@@ -13,12 +18,31 @@ const ROLE_REGEX = /<@&(?<role>\d+)>/gu;
 export const isHumanMessage = (message: Message): boolean =>
   !message.author.bot && !message.system;
 
-// Older modal tickets carry the footer embed; newer ones carry a text marker.
+export const hasTicketCloseButton = (
+  message: Message,
+  customId: string,
+): boolean =>
+  message.author.bot &&
+  message.components
+    .flatMap((component) =>
+      component.type === ComponentType.Container
+        ? component.components
+        : [component],
+    )
+    .some(
+      (component) =>
+        component.type === ComponentType.ActionRow &&
+        component.components.some((child) => child.customId === customId),
+    );
+
+// Older modal tickets carry the footer embed; newer ones carry a text marker, and
+// a card that is recognized by its close button should the marker be deleted.
 // Role mentions are not a reliable signal: Discord and the role cache can both
 // drop them, and an unrecognized ticket is deleted as abandoned.
 export const isTicketRequest = (message: Message): boolean =>
   message.author.bot &&
   (message.content.includes(TICKET_REQUEST_MARKER) ||
+    hasTicketCloseButton(message, getTicketCloseButtonId(message.channelId)) ||
     message.embeds.some(
       (embed) => embed.footer?.text === TICKET_REQUEST_FOOTER,
     ));
@@ -26,28 +50,51 @@ export const isTicketRequest = (message: Message): boolean =>
 const byTime = (a: Message, b: Message) =>
   a.createdTimestamp - b.createdTimestamp;
 
-export const hasTicketCloseButton = (
-  message: Message,
-  customId: string,
-): boolean =>
-  message.author.bot &&
-  message.components.some(
-    (component) =>
-      component.type === ComponentType.ActionRow &&
-      component.components.some((child) => child.customId === customId),
-  );
+const disableIn = <T extends APIMessageTopLevelComponent>(component: T): T => {
+  if (component.type === ComponentType.Container) {
+    return {
+      ...component,
+      components: component.components.map((child) =>
+        child.type === ComponentType.ActionRow ? disableIn(child) : child,
+      ),
+    };
+  }
 
-// Who the ticket is from and to, as its header says. Only the header has the
-// close button: the bot also posts the owner's text, which can say anything.
-// The last marker counts, since the title before it is the owner's text too.
+  return component.type === ComponentType.ActionRow
+    ? {
+        ...component,
+        components: component.components.map((child) => ({
+          ...child,
+          disabled: true,
+        })),
+      }
+    : component;
+};
+
+// The message as it is, but with its buttons disabled.
+export const disableButtons = (
+  message: Message,
+): APIMessageTopLevelComponent[] =>
+  message.components.map((component) => disableIn(component.toJSON()));
+
+// Who the ticket is from and to, as its header says. The bot can also repeat
+// what the owner wrote, so only the line before the card counts, or in a ticket
+// from before the cards the message with the close button. The last marker
+// counts, since there the title before it is the owner's text too.
 const readTicketHeader = (thread: AnyThreadChannel, earliest: Message[]) => {
   const customId = getTicketCloseButtonId(thread.id);
-  const content = earliest.find((message) =>
+  const index = earliest.findIndex((message) =>
     hasTicketCloseButton(message, customId),
-  )?.content;
-  const marker = content?.lastIndexOf(TICKET_REQUEST_MARKER) ?? -1;
+  );
+  const request = earliest[index];
+  const header =
+    request?.components[0]?.type === ComponentType.Container
+      ? earliest.slice(0, index).find((message) => isTicketRequest(message))
+      : request;
+  const content = header?.content ?? '';
+  const marker = content.lastIndexOf(TICKET_REQUEST_MARKER);
 
-  if (content === undefined || marker === -1) {
+  if (marker === -1) {
     return null;
   }
 

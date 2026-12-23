@@ -2,7 +2,6 @@ import {
   type AnyThreadChannel,
   ChannelType,
   type Collection,
-  escapeMarkdown,
   type Guild,
   type Message,
   MessageFlags,
@@ -30,7 +29,7 @@ import {
 
 import {
   getTicketCloseButtonId,
-  getTicketCloseComponents,
+  getTicketRequestComponent,
 } from '../components/components.js';
 import { type Ticket } from '../schemas/Ticket.js';
 import {
@@ -44,6 +43,7 @@ import {
   sendTicketReminder,
 } from './inactivity.js';
 import {
+  disableButtons,
   getAwaitedMentions,
   hasTicketCloseButton,
   isHumanMessage,
@@ -196,24 +196,23 @@ const sendTicketMessages = async (
   ticketChannel: AnyThreadChannel,
   { interaction, options, ticketMetadata }: TicketRequest,
 ): Promise<void> => {
-  const components = getTicketCloseComponents(ticketChannel.id);
-
+  // The owner and the staff join through these mentions. They are in a message of
+  // their own because Discord does not say that those in a card add anyone.
   await ticketChannel.send({
     allowedMentions: {
       parse: [],
       roles: ticketMetadata.roles,
       users: [interaction.user.id],
     },
-    components,
     content: ticketMessageFunctions.ticketRequestHeader(
-      escapeMarkdown(options.title),
       interaction.user.id,
       ticketMetadata.roles.map((role) => roleMention(role)).join(' '),
     ),
   });
   await ticketChannel.send({
     allowedMentions: { parse: [] },
-    content: options.description,
+    components: [getTicketRequestComponent(ticketChannel.id, options)],
+    flags: MessageFlags.IsComponentsV2,
   });
 };
 
@@ -455,11 +454,17 @@ const disableTicketCloseButton = async (
       hasTicketCloseButton(message, customId),
     );
 
-    // Older tickets have the button on the user's text, and newer ones on the
-    // header. Neither should mention anyone again when edited.
-    await closeMessage?.edit({
+    if (closeMessage === undefined) {
+      return;
+    }
+
+    // The edit should not mention anyone again.
+    await closeMessage.edit({
       allowedMentions: { parse: [] },
-      components: getTicketCloseComponents(thread.id, true),
+      components: disableButtons(closeMessage),
+      ...(closeMessage.flags.has(MessageFlags.IsComponentsV2) && {
+        flags: MessageFlags.IsComponentsV2,
+      }),
     });
   } catch (error: unknown) {
     logger.warn(

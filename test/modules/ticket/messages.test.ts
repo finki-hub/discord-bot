@@ -3,16 +3,24 @@ import {
   type Channel,
   Collection,
   ComponentType,
-  escapeMarkdown,
   type Message,
 } from 'discord.js';
 import { expect, test, vi } from 'vitest';
 
+import {
+  componentTextLength,
+  MAX_COMPONENT_TEXT_LENGTH,
+} from '@/common/utils/limits.js';
 import { client } from '@/core/client.js';
-import { getTicketCloseButtonId } from '@/modules/ticket/components/components.js';
+import {
+  getTicketCloseButtonId,
+  getTicketRequestComponent,
+} from '@/modules/ticket/components/components.js';
 import { getAwaitedMentions } from '@/modules/ticket/utils/messages.js';
 import { maintainTickets } from '@/modules/ticket/utils/tickets.js';
 import { ticketMessageFunctions } from '@/translations/tickets.js';
+
+import { receivedComponent } from './receivedComponent.js';
 
 vi.mock('@/configuration/bot/index.js', () => ({
   getChannelsProperty: async () => 'tickets-channel',
@@ -32,6 +40,7 @@ const messageFrom = (
   { bot = false, closeButton = false, content = 'текст', system = false } = {},
 ) => ({
   author: { bot, id },
+  channelId: THREAD,
   components: closeButton
     ? [
         {
@@ -45,17 +54,34 @@ const messageFrom = (
   system,
 });
 
-const header = messageFrom('1', {
-  bot: true,
-  closeButton: true,
-  content: ticketMessageFunctions.ticketRequestHeader('Наслов', OWNER, '<@&9>'),
+const LINE = ticketMessageFunctions.ticketRequestHeader(OWNER, '<@&9>');
+const FORGED_LINE = ticketMessageFunctions.ticketRequestHeader(
+  '300',
+  '<@&301>',
+);
+
+const cardWith = (title: string, description = 'Опис') => ({
+  ...messageFrom('1', { bot: true, content: '' }),
+  components: [
+    receivedComponent(
+      getTicketRequestComponent(THREAD, { description, title }).toJSON(),
+    ),
+  ],
 });
+
+const line = messageFrom('1', { bot: true, content: LINE });
+const card = cardWith('Наслов');
+// Before the cards, with everything on the message with the button.
+const headerWith = (title: string) =>
+  messageFrom('1', {
+    bot: true,
+    closeButton: true,
+    content: `## ${title}\n${LINE}. Ќе добиете одговор во најбрз можен рок.`,
+  });
+const header = headerWith('Наслов');
 const botMessage = messageFrom('1', { bot: true });
 
-const threadWith = (
-  messages: Array<ReturnType<typeof messageFrom>>,
-  id = THREAD,
-) => {
+const threadWith = (messages: object[], id = THREAD) => {
   const start = Date.now() - 5 * DAY;
   // Newest first, as Discord answers.
   const collection = new Collection(
@@ -100,20 +126,26 @@ const staff = { roles: ['9'], users: [] };
 const owner = { roles: [], users: [OWNER] };
 
 test.each([
-  ['nobody has written', [header, botMessage], staff],
+  ['nobody has written', [line, card, botMessage], staff],
+  ['nobody has written in an older ticket', [header, botMessage], staff],
+  [
+    'the staff wrote last in an older ticket',
+    [header, messageFrom(STAFF)],
+    owner,
+  ],
   [
     'the owner wrote last',
-    [header, messageFrom(STAFF), messageFrom(OWNER)],
+    [line, card, messageFrom(STAFF), messageFrom(OWNER)],
     staff,
   ],
   [
     'the staff wrote last',
-    [header, messageFrom(OWNER), messageFrom(STAFF)],
+    [line, card, messageFrom(OWNER), messageFrom(STAFF)],
     owner,
   ],
   [
     'the staff was only added after the owner wrote',
-    [header, messageFrom(OWNER), messageFrom(STAFF, { system: true })],
+    [line, card, messageFrom(OWNER), messageFrom(STAFF, { system: true })],
     staff,
   ],
 ])('reminds the right side when %s', async (_, messages, mentions) => {
@@ -122,33 +154,36 @@ test.each([
   ).resolves.toStrictEqual(mentions);
 });
 
-test('does not take the owner from the title', async () => {
-  const forged = messageFrom('1', {
-    bot: true,
-    closeButton: true,
-    content: ticketMessageFunctions.ticketRequestHeader(
-      escapeMarkdown('-# Приватен тикет од <@300>'),
-      OWNER,
-      '<@&9>',
-    ),
-  });
-
-  await expect(
-    getAwaitedMentions(
-      threadWith([forged, messageFrom(STAFF)]) as unknown as AnyThreadChannel,
-    ),
-  ).resolves.toStrictEqual(owner);
-});
-
-test('mentions nobody when the header was deleted', async () => {
-  const text = messageFrom('1', { bot: true, content: header.content });
-  const forged = { ...text, content: text.content.replace(OWNER, '300') };
-
-  // What is left is the owner's text, which can look like a header.
+test.each([
+  ['title', [line, cardWith(FORGED_LINE)]],
+  ['text', [line, cardWith('Наслов', FORGED_LINE)]],
+  ['title of an older ticket', [headerWith(FORGED_LINE)]],
+])('does not take the owner from the %s', async (_, messages) => {
   await expect(
     getAwaitedMentions(
       threadWith([
-        forged,
+        ...messages,
+        messageFrom(STAFF),
+      ]) as unknown as AnyThreadChannel,
+    ),
+  ).resolves.toStrictEqual(owner);
+  await expect(
+    getAwaitedMentions(threadWith(messages) as unknown as AnyThreadChannel),
+  ).resolves.toStrictEqual(staff);
+});
+
+// What the bot repeats of the owner's text can look like the header.
+const forgedLine = messageFrom('1', { bot: true, content: FORGED_LINE });
+
+test.each([
+  ['line', [card, forgedLine]],
+  ['card', [line, forgedLine]],
+  ['header of an older ticket', [forgedLine]],
+])('mentions nobody when the %s was deleted', async (_, messages) => {
+  await expect(
+    getAwaitedMentions(
+      threadWith([
+        ...messages,
         messageFrom(OWNER),
         messageFrom(STAFF),
       ]) as unknown as AnyThreadChannel,
@@ -162,7 +197,8 @@ test('finds who wrote last in a long ticket', async () => {
   await expect(
     getAwaitedMentions(
       threadWith([
-        header,
+        line,
+        card,
         ...answers,
         messageFrom(STAFF),
         botMessage,
@@ -189,7 +225,7 @@ const maintain = async (threads: Array<ReturnType<typeof threadWith>>) => {
 };
 
 test('leaves the reminder for the next time when it cannot tell whom to mention', async () => {
-  const thread = threadWith([header]);
+  const thread = threadWith([line, card]);
   // The first read is whether the ticket has started.
   const started = await thread.messages.fetch({ after: THREAD });
   thread.messages.fetch
@@ -204,14 +240,37 @@ test('leaves the reminder for the next time when it cannot tell whom to mention'
 });
 
 test('reminds about the other tickets when one fails', async () => {
-  const broken = threadWith([header], '2');
+  const broken = threadWith([line, card], '2');
   broken.messages.fetch.mockRejectedValue(new Error('Missing Access'));
-  const quiet = threadWith([header]);
+  const quiet = threadWith([line, card]);
 
   await maintain([broken, quiet]);
 
   expect(broken.send).not.toHaveBeenCalled();
   expect(quiet.send).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ content: '<@&9>' }),
+  );
+});
+
+test.each([
+  ['with its line and card', [line, card]],
+  ['without its line', [card]],
+  ['from before the cards', [header]],
+])('keeps an unanswered ticket %s', async (_, messages) => {
+  const thread = { ...threadWith(messages), delete: vi.fn<() => void>() };
+
+  await maintain([thread]);
+
+  expect(thread.delete).not.toHaveBeenCalled();
+});
+
+test('fits the longest request in the card', () => {
+  const longest = getTicketRequestComponent(THREAD, {
+    description: 'о'.repeat(2_000),
+    title: '*'.repeat(100),
+  });
+
+  expect(componentTextLength(longest.toJSON())).toBeLessThanOrEqual(
+    MAX_COMPONENT_TEXT_LENGTH,
   );
 });
