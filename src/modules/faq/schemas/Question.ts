@@ -26,4 +26,13 @@ export const QuestionSchema = z
 
 export const QuestionsSchema = z.array(QuestionSchema);
 
+// What the search needs of a question.
+export const SearchableQuestionsSchema = z.array(
+  z.object({ content: z.string(), name: z.string() }),
+);
+
 export type Question = z.infer<typeof QuestionSchema>;
+
+export type SearchableQuestion = z.infer<
+  typeof SearchableQuestionsSchema
+>[number];

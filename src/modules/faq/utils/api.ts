@@ -5,33 +5,34 @@ import { getChatbotUrl } from '@/configuration/environment.js';
 import { apiErrorFunctions } from '@/translations/api.js';
 
 import { LinkSchema, LinksSchema } from '../schemas/Link.js';
-import { QuestionSchema, QuestionsSchema } from '../schemas/Question.js';
+import {
+  QuestionSchema,
+  QuestionsSchema,
+  type SearchableQuestion,
+  SearchableQuestionsSchema,
+} from '../schemas/Question.js';
 
 const CACHE_TTL = 60 * 1_000;
 const FAILED_FETCH_RETRY_MS = 10_000;
 const AUTOCOMPLETE_FETCH_TIMEOUT = 2_000;
 const REQUEST_FETCH_TIMEOUT = 5_000;
 
+type Cache<T> = null | { data: T; timestamp: number };
+
 const cacheState: {
-  linkNamesCache: null | {
-    data: null | string[];
-    timestamp: number;
-  };
+  linkNamesCache: Cache<string[]>;
   linkNamesFailedAt: number;
-  questionNamesCache: null | {
-    data: null | string[];
-    timestamp: number;
-  };
-  questionNamesFailedAt: number;
+  questionsCache: Cache<SearchableQuestion[]>;
+  questionsFailedAt: number;
 } = {
   linkNamesCache: null,
   linkNamesFailedAt: 0,
-  questionNamesCache: null,
-  questionNamesFailedAt: 0,
+  questionsCache: null,
+  questionsFailedAt: 0,
 };
 
-const setQuestionNamesCache = (data: string[]) => {
-  cacheState.questionNamesCache = {
+const setQuestionsCache = (data: SearchableQuestion[]) => {
+  cacheState.questionsCache = {
     data,
     timestamp: Date.now(),
   };
@@ -58,22 +59,17 @@ const fetchWithTimeout = async (
   }
 };
 
-const getValidCacheData = (
-  cache: null | { data: null | string[]; timestamp: number },
-): null | string[] => {
-  if (cache === null) return null;
-  const age = Date.now() - cache.timestamp;
-  return age >= CACHE_TTL || cache.data === null ? null : cache.data;
-};
+const getValidCacheData = <T>(cache: Cache<T>): null | T =>
+  cache === null || Date.now() - cache.timestamp >= CACHE_TTL
+    ? null
+    : cache.data;
 
-const getCachedData = (
-  cache: null | { data: null | string[]; timestamp: number },
-): null | string[] => cache?.data ?? null;
+const getCachedData = <T>(cache: Cache<T>): null | T => cache?.data ?? null;
 
 const isInFailureBackoff = (failedAt: number) =>
   Date.now() - failedAt < FAILED_FETCH_RETRY_MS;
 
-type FailureTimestampKey = 'linkNamesFailedAt' | 'questionNamesFailedAt';
+type FailureTimestampKey = 'linkNamesFailedAt' | 'questionsFailedAt';
 
 const setFailureTimestamp = (key: FailureTimestampKey, value: number) => {
   cacheState[key] = value;
@@ -100,42 +96,42 @@ export const getQuestions = async () => {
   }
 };
 
-export const getQuestionNames = async (useCache = true) => {
+export const getSearchableQuestions = async (useCache = true) => {
   if (useCache) {
-    const cached = getValidCacheData(cacheState.questionNamesCache);
+    const cached = getValidCacheData(cacheState.questionsCache);
     if (cached !== null) return cached;
-    if (isInFailureBackoff(cacheState.questionNamesFailedAt)) {
-      return getCachedData(cacheState.questionNamesCache);
+    if (isInFailureBackoff(cacheState.questionsFailedAt)) {
+      return getCachedData(cacheState.questionsCache);
     }
   }
 
   const chatbotUrl = getChatbotUrl();
 
   if (chatbotUrl === null) {
-    return getCachedData(cacheState.questionNamesCache);
+    return getCachedData(cacheState.questionsCache);
   }
 
   try {
     const result = await fetchWithTimeout(
-      `${chatbotUrl}/questions/names`,
+      `${chatbotUrl}/questions/list`,
       AUTOCOMPLETE_FETCH_TIMEOUT,
     );
 
     if (!result.ok) {
-      setFailureTimestamp('questionNamesFailedAt', Date.now());
-      return getCachedData(cacheState.questionNamesCache);
+      setFailureTimestamp('questionsFailedAt', Date.now());
+      return getCachedData(cacheState.questionsCache);
     }
 
-    const data = z.array(z.string()).parse(await result.json());
+    const data = SearchableQuestionsSchema.parse(await result.json());
 
-    setQuestionNamesCache(data);
-    setFailureTimestamp('questionNamesFailedAt', 0);
+    setQuestionsCache(data);
+    setFailureTimestamp('questionsFailedAt', 0);
 
     return data;
   } catch (error) {
     logger.error(apiErrorFunctions.getQuestionNamesError(error));
-    setFailureTimestamp('questionNamesFailedAt', Date.now());
-    return getCachedData(cacheState.questionNamesCache);
+    setFailureTimestamp('questionsFailedAt', Date.now());
+    return getCachedData(cacheState.questionsCache);
   }
 };
 

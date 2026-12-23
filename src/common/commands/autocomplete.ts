@@ -20,6 +20,25 @@ const toChoice = (value: string) => ({
   value: value.slice(0, MAX_CHOICE_VALUE_LENGTH),
 });
 
+// The first values that can be told apart, as many as fit.
+export const toChoices = (values: readonly string[]) => {
+  const choices = new Map<string, ReturnType<typeof toChoice>>();
+
+  for (const value of values) {
+    const choice = toChoice(value);
+
+    if (!choices.has(choice.value)) {
+      choices.set(choice.value, choice);
+    }
+
+    if (choices.size === MAX_CHOICES) {
+      break;
+    }
+  }
+
+  return choices.values().toArray();
+};
+
 // The best matches first, and equally good ones in the order of the options.
 export const createAutocompleteOptions = (
   options: SearchEntry[],
@@ -33,19 +52,6 @@ export const createAutocompleteOptions = (
       return rank === null ? [] : { rank, value };
     })
     .toSorted((a, b) => a.rank - b.rank);
-  const choices = new Map<string, ReturnType<typeof toChoice>>();
 
-  for (const { value } of matches) {
-    const choice = toChoice(value);
-
-    if (!choices.has(choice.value)) {
-      choices.set(choice.value, choice);
-    }
-
-    if (choices.size === MAX_CHOICES) {
-      break;
-    }
-  }
-
-  return choices.values().toArray();
+  return toChoices(matches.map(({ value }) => value));
 };

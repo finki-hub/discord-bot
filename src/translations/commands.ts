@@ -1,4 +1,4 @@
-import { codeBlock, italic, userMention } from 'discord.js';
+import { codeBlock, italic, unorderedList, userMention } from 'discord.js';
 
 export const commandDescriptions = {
   about: 'За Discord ботот',
@@ -124,6 +124,9 @@ export const commandErrors = {
 };
 
 export const commandErrorFunctions = {
+  faqNotFound: (nearest: string[]) =>
+    `${commandErrors.faqNotFound} Можеби барате:\n${unorderedList(nearest)}`,
+
   freeQuotaExhausted: (resetsAt?: string) => {
     if (resetsAt === undefined) {
       return commandErrors.freeQuotaExhausted;

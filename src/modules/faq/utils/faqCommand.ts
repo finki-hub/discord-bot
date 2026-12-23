@@ -13,6 +13,7 @@ import { MAX_COMPONENT_TEXT_LENGTH } from '@/common/utils/limits.js';
 import { safeReplyToInteraction } from '@/common/utils/messages.js';
 import {
   commandDescriptions,
+  commandErrorFunctions,
   commandErrors,
   commandResponseFunctions,
 } from '@/translations/commands.js';
@@ -21,9 +22,12 @@ import {
   getQuestionComponent,
   MAX_LINK_BUTTONS,
 } from '../components/components.js';
-import { getQuestionNames } from './api.js';
+import { getSearchableQuestions } from './api.js';
 import { getButtonLinks, getNormalizedUrl } from './links.js';
+import { findQuestion, nearestQuestions } from './questionSearch.js';
 import { getClosestQuestion, missingEntryOutcome } from './search.js';
+
+const MAX_NEAREST_QUESTIONS = 5;
 
 export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
   data: new SlashCommandBuilder()
@@ -52,10 +56,23 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
     const question = await getClosestQuestion(query);
 
     if (question === null) {
-      await interaction.editReply(commandErrors.faqNotFound);
-      recordResult(interaction, {
-        outcome: missingEntryOutcome(await getQuestionNames(), query),
-      });
+      const questions = await getSearchableQuestions();
+      const outcome = missingEntryOutcome(
+        questions?.map((entry) => entry.name) ?? null,
+        query,
+        (text) => findQuestion(questions ?? [], text),
+      );
+      const nearest =
+        outcome === 'not_found' && typeof query === 'string'
+          ? nearestQuestions(questions ?? [], query, MAX_NEAREST_QUESTIONS)
+          : [];
+
+      await interaction.editReply(
+        nearest.length === 0
+          ? commandErrors.faqNotFound
+          : commandErrorFunctions.faqNotFound(nearest),
+      );
+      recordResult(interaction, { outcome });
 
       return;
     }
