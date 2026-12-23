@@ -307,23 +307,22 @@ const examsCard = (exams: readonly Exam[]): EmbedBuilder =>
     .setTitle(labels.exams)
     .setDescription(clip(exams.map(examLines).join('\n\n'), 4_000));
 
+// The answer already gives the dates, so a card is worth its place only for the
+// schedule, once it is published and not already linked.
 const examSessionCard = (
   { ends, session, starts, url }: ExamSession,
   facts: AnswerFacts,
-): EmbedBuilder => {
-  const embed = card().setTitle(clip(session, 256));
-  const dates = `**${fullDate(starts)} – ${fullDate(ends)}**`;
-
-  if (url === undefined) {
-    return embed.setDescription(`${dates}\n${labels.examScheduleUnpublished}`);
-  }
-
-  return embed
-    .setURL(url)
-    .setDescription(
-      facts.hasLink(url) ? dates : `${dates}\n[${labels.examSchedule}](${url})`,
-    );
-};
+): EmbedBuilder[] =>
+  url === undefined || facts.hasLink(url)
+    ? []
+    : [
+        card()
+          .setTitle(clip(session, 256))
+          .setURL(url)
+          .setDescription(
+            `**${fullDate(starts)} – ${fullDate(ends)}**\n[${labels.examSchedule}](${url})`,
+          ),
+      ];
 
 const roomCard = (room: Room, facts: AnswerFacts): EmbedBuilder => {
   const embed = card().setTitle(clip(room.name, 256));
@@ -407,7 +406,7 @@ export const answerCards = (
     ),
     ...selectPayments(checked, context.answer).map(paymentCard),
     ...(exams.length > 0 ? [examsCard(exams)] : []),
-    ...selectExamSessions(checked, context.answer).map((session) =>
+    ...selectExamSessions(checked, context.answer).flatMap((session) =>
       examSessionCard(session, facts),
     ),
     ...selectRooms(checked, context.answer).map((room) =>

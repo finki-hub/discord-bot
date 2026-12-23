@@ -12,7 +12,7 @@ import { DEFAULT_CONFIGURATION } from '@/configuration/bot/defaults.js';
 import { getConfigProperty } from '@/configuration/bot/index.js';
 import { commandErrors, commandResponses } from '@/translations/commands.js';
 
-import { SendPromptOptionsSchema } from '../schemas/Chat.js';
+import { MAX_TURN_LENGTH, SendPromptOptionsSchema } from '../schemas/Chat.js';
 import { ChatApiError } from '../schemas/Credentials.js';
 import { answerCards, showCards, skopjeNow } from './cards.js';
 import {
@@ -297,7 +297,10 @@ export const handleChatMessage = async (message: Message) => {
         [
           ...history,
           { content: prompt, role: 'user' },
-          { content: state.answer.slice(0, 2_000), role: 'assistant' },
+          {
+            content: state.answer.slice(0, MAX_TURN_LENGTH),
+            role: 'assistant',
+          },
         ],
         persistence.session,
       );

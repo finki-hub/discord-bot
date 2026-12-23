@@ -376,18 +376,18 @@ describe('payment cards', () => {
     type: 'examSessions',
   };
 
-  test('shows the exam sessions whose dates the answer gives', () => {
-    const [january, june] = embedsOf(
-      [examSessions],
-      'Јануарската почнува на 18 јануари, а јунската на 02.06.2027.',
-    );
+  test('shows the published schedules of the sessions the answer dates', () => {
+    const answer =
+      'Јануарската почнува на 18 јануари, а јунската на 02.06.2027.';
+    const [june, ...others] = embedsOf([examSessions], answer);
 
-    expect(january?.title).toBe('2026/2027 Јануари');
-    expect(january?.description).toBe(
-      '**18.01.2027 – 12.02.2027**\nРаспоредот уште не е објавен.',
-    );
+    expect(others).toHaveLength(0);
+    expect(june?.title).toBe('2026/2027 Јуни');
     expect(june?.url).toBe(examSessions.items[1]?.url);
     expect(june?.description).toContain('[Распоред на испитите]');
+    expect(
+      embedsOf([examSessions], `${answer} ${examSessions.items[1]?.url ?? ''}`),
+    ).toHaveLength(0);
     expect(
       embedsOf([examSessions], 'Минатата сесија траеше до 12.02.2026.'),
     ).toHaveLength(0);

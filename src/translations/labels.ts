@@ -27,7 +27,6 @@ export const labels = {
   enrolledStudents: 'Запишани студенти',
   exams: 'Испити',
   examSchedule: 'Распоред на испитите',
-  examScheduleUnpublished: 'Распоредот уште не е објавен.',
   examSessionSchedule: 'Распоред за испитна сесија.',
   fillPaymentOrder: 'Пополни уплатница',
   firstCycle: 'Прв (додипломски студии)',

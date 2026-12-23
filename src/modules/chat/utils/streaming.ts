@@ -22,8 +22,7 @@ import {
 import { errorCategory } from '@/common/utils/safeError.js';
 import { commandErrors, commandResponses } from '@/translations/commands.js';
 
-import type { SendPromptOptions } from '../schemas/Chat.js';
-
+import { MAX_TURN_LENGTH, type SendPromptOptions } from '../schemas/Chat.js';
 import { answerCards, showCards, skopjeNow } from './cards.js';
 import {
   LLM_ERRORS,
@@ -165,7 +164,7 @@ const finalizeAnswer = async ({
     messageIds,
     [
       ...options.messages,
-      { content: state.answer.slice(0, 2_000), role: 'assistant' },
+      { content: state.answer.slice(0, MAX_TURN_LENGTH), role: 'assistant' },
     ],
     {
       accountId: options.user_id,
