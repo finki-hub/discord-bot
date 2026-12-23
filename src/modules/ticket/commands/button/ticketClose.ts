@@ -1,5 +1,6 @@
 import { type ButtonInteraction, MessageFlags } from 'discord.js';
 
+import { recordResult } from '@/common/services/interactionResult.js';
 import {
   getTicketCloseConfirmComponents,
   TICKET_CLOSE_CONFIRM_ACTION,
@@ -45,9 +46,20 @@ export const execute = async (
   }
 
   await interaction.deferUpdate();
-  await closeTicket(ticketId, interaction.guild.id, interaction.user.id);
+  const closed = await closeTicket(
+    ticketId,
+    interaction.guild.id,
+    interaction.user.id,
+  );
+
+  if (!closed) {
+    recordResult(interaction, { outcome: 'error' });
+  }
+
   await interaction.editReply({
     components: [],
-    content: commandResponses.ticketClosed,
+    content: closed
+      ? commandResponses.ticketClosed
+      : commandErrors.ticketCloseFailed,
   });
 };

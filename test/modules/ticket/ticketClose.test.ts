@@ -1,13 +1,13 @@
 import { type ButtonInteraction, MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { commandResponses } from '@/translations/commands.js';
+import { commandErrors, commandResponses } from '@/translations/commands.js';
 import { ticketMessages } from '@/translations/tickets.js';
 
 const mocks = vi.hoisted(() => ({
   closeTicket:
     vi.fn<
-      (ticketId: string, guildId: string, closedBy?: string) => Promise<void>
+      (ticketId: string, guildId: string, closedBy?: string) => Promise<boolean>
     >(),
 }));
 
@@ -36,7 +36,7 @@ const interactionFor = () => {
 describe('ticket close button', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.closeTicket.mockResolvedValue(undefined);
+    mocks.closeTicket.mockResolvedValue(true);
   });
 
   test('asks for confirmation before closing', async () => {
@@ -66,6 +66,18 @@ describe('ticket close button', () => {
     expect(editReply).toHaveBeenCalledExactlyOnceWith({
       components: [],
       content: commandResponses.ticketClosed,
+    });
+  });
+
+  test('says when the ticket could not be closed', async () => {
+    mocks.closeTicket.mockResolvedValue(false);
+    const { editReply, interaction } = interactionFor();
+
+    await execute(interaction, ['ticket', 'confirm']);
+
+    expect(editReply).toHaveBeenCalledExactlyOnceWith({
+      components: [],
+      content: commandErrors.ticketCloseFailed,
     });
   });
 });

@@ -294,21 +294,49 @@ describe('buildTicketReminder', () => {
   });
 });
 
-test('sends reminders without notifications', async () => {
+const remind = async (mentions: { roles: string[]; users: string[] }) => {
   const send = vi.fn<(...args: unknown[]) => Promise<unknown>>(
     async () => ({}),
   );
-  const thread = { id: 'thread', send } as unknown as AnyThreadChannel;
+  await sendTicketReminder(
+    { id: 'thread', send } as unknown as AnyThreadChannel,
+    {
+      daysLeft: 1,
+      guildId: 'guild',
+      lastActivity: BASELINE,
+      mentions,
+      stage: '1d',
+    },
+  );
 
-  await sendTicketReminder(thread, {
-    daysLeft: 1,
-    guildId: 'guild',
-    lastActivity: BASELINE,
-    stage: '1d',
+  return send;
+};
+
+describe('sendTicketReminder', () => {
+  test('notifies only those it mentions', async () => {
+    await expect(
+      remind({ roles: ['1', '2'], users: [] }),
+    ).resolves.toHaveBeenCalledExactlyOnceWith({
+      allowedMentions: { parse: [], roles: ['1', '2'], users: [] },
+      content: '<@&1> <@&2>',
+      embeds: [expect.anything()],
+    });
+    await expect(
+      remind({ roles: [], users: ['3'] }),
+    ).resolves.toHaveBeenCalledExactlyOnceWith({
+      allowedMentions: { parse: [], roles: [], users: ['3'] },
+      content: '<@3>',
+      embeds: [expect.anything()],
+    });
   });
 
-  expect(send).toHaveBeenCalledExactlyOnceWith({
-    embeds: [expect.anything()],
-    flags: MessageFlags.SuppressNotifications,
+  test('stays silent without anyone to mention', async () => {
+    await expect(
+      remind({ roles: [], users: [] }),
+    ).resolves.toHaveBeenCalledExactlyOnceWith({
+      allowedMentions: { parse: [], roles: [], users: [] },
+      embeds: [expect.anything()],
+      flags: MessageFlags.SuppressNotifications,
+    });
   });
 });

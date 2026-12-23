@@ -109,6 +109,8 @@ export const commandErrors = {
   sponsoredRequestInProgress:
     'Веќе имате активно бесплатно барање. Почекајте да заврши и обидете се повторно.',
   staffNotFound: 'Професорот не постои.',
+  ticketCloseFailed:
+    'Тикетот не може да се затвори. Обидете се повторно, или контактирајте ги администраторите.',
   ticketCreationInProgress: 'Вашиот тикет се креира. Почекајте момент.',
   ticketDescriptionRequired:
     'Описот на тикетот не може да биде празен. Обидете се повторно.',

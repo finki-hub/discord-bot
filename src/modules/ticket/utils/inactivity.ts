@@ -3,6 +3,8 @@ import {
   EmbedBuilder,
   type Message,
   MessageFlags,
+  roleMention,
+  userMention,
 } from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
@@ -10,6 +12,8 @@ import {
   ticketMessageFunctions,
   ticketMessages,
 } from '@/translations/tickets.js';
+
+import type { TicketMentions } from './messages.js';
 
 import {
   MAX_TICKET_INACTIVITY_MILLISECONDS,
@@ -271,18 +275,29 @@ export const sendTicketReminder = async (
     daysLeft,
     guildId,
     lastActivity,
+    mentions,
     stage,
   }: {
     daysLeft: number;
     guildId: string;
     lastActivity: number;
+    mentions: TicketMentions;
     stage: TicketReminderStage;
   },
 ): Promise<void> => {
+  // In the content, because a mention in an embed notifies nobody.
+  const content = [
+    ...mentions.roles.map((role) => roleMention(role)),
+    ...mentions.users.map((user) => userMention(user)),
+  ].join(' ');
+
   try {
     await thread.send({
+      allowedMentions: { parse: [], ...mentions },
       embeds: [buildTicketReminder(lastActivity, stage, daysLeft)],
-      flags: MessageFlags.SuppressNotifications,
+      ...(content === ''
+        ? { flags: MessageFlags.SuppressNotifications }
+        : { content }),
     });
   } catch (error: unknown) {
     logger.error(
