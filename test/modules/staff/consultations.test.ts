@@ -2,7 +2,10 @@ import { describe, expect, test } from 'vitest';
 
 import { getStaffComponent } from '@/modules/staff/components/components.js';
 import { StaffSchema } from '@/modules/staff/schemas/Staff.js';
-import { toConsultations } from '@/modules/staff/utils/consultations.js';
+import {
+  type Consultations,
+  toConsultations,
+} from '@/modules/staff/utils/consultations.js';
 import { labels } from '@/translations/labels.js';
 
 const slot = (
@@ -48,8 +51,8 @@ describe('the staff card consultations', () => {
     position: 'Редовен професор',
     title: 'д-р',
   });
-  const textOf = (consultations: Parameters<typeof getStaffComponent>[1]) =>
-    JSON.stringify(getStaffComponent(staff, consultations).toJSON());
+  const textOf = (consultations: Consultations | null) =>
+    JSON.stringify(getStaffComponent(staff, { consultations }).toJSON());
 
   test('list each coming consultation', () => {
     const text = textOf({

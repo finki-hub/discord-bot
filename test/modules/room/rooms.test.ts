@@ -32,7 +32,7 @@ describe('the room card', () => {
   test('has a button for its timetable', () => {
     const url = 'https://timetables.finki-hub.com/?view=classroom&entity=223';
     const text = JSON.stringify(
-      getRoomComponent(RoomSchema.parse(row), url).toJSON(),
+      getRoomComponent(RoomSchema.parse(row), { timetable: url }).toJSON(),
     );
 
     expect(text).toContain(labels.timetable);

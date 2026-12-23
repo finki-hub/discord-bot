@@ -27,6 +27,8 @@ export const startPeriodicReload = () => {
   schedulePeriodicReload({ label: 'courses', reload: reloadCourses });
 };
 
+export const getCourses = (): Course[] => state.courses;
+
 export const getCourseNameVariants = (): Array<[string, string]> =>
   state.courses.flatMap((course) => {
     const variants: Array<[string, string]> = [[course.name, course.name]];

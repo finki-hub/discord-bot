@@ -11,6 +11,7 @@ import {
 } from '@/common/services/interactionResult.js';
 import { safeEphemeralReplyToInteraction } from '@/common/utils/messages.js';
 import { getRooms, getRoomTimetable } from '@/modules/room/utils/data.js';
+import { getRoomStaff } from '@/modules/room/utils/staff.js';
 import {
   commandDescriptions,
   commandErrorFunctions,
@@ -68,7 +69,10 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
       components: [
         ...(user ? [getMentionComponent(user)] : []),
         ...rooms.map((match) =>
-          getRoomComponent(match, getRoomTimetable(match)),
+          getRoomComponent(match, {
+            staff: getRoomStaff(match),
+            timetable: getRoomTimetable(match),
+          }),
         ),
       ],
       flags: MessageFlags.IsComponentsV2,
