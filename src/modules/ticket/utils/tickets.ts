@@ -635,10 +635,8 @@ export const maintainTickets = async () => {
 
     // One by one, and a ticket that fails does not keep the rest waiting.
     for (const thread of ticketThreads.values()) {
-      await runSafely(
-        `Maintenance of ticket ${thread.id}`,
-        () => maintainTicketThread(thread, guild.id),
-        { guildId: guild.id },
+      await runSafely(`Maintenance of ticket ${thread.id}`, () =>
+        maintainTicketThread(thread, guild.id),
       );
     }
   }

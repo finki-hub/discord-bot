@@ -25,10 +25,11 @@ const byTime = (a: Message, b: Message) =>
   a.createdTimestamp - b.createdTimestamp;
 
 // Who opened the ticket: the request header names them. The older tickets
-// without one start with their first message.
+// without one start with their first message. The last marker counts, since the
+// title before it is the owner's own text.
 const getTicketOwnerId = (earliest: Message[]): string | undefined => {
   for (const { author, content } of earliest) {
-    const marker = author.bot ? content.indexOf(TICKET_REQUEST_MARKER) : -1;
+    const marker = author.bot ? content.lastIndexOf(TICKET_REQUEST_MARKER) : -1;
 
     if (marker !== -1) {
       return OWNER_REGEX.exec(

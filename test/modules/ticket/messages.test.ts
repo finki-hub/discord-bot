@@ -2,6 +2,7 @@ import {
   type AnyThreadChannel,
   type Channel,
   Collection,
+  escapeMarkdown,
   type Message,
 } from 'discord.js';
 import { expect, test, vi } from 'vitest';
@@ -100,6 +101,24 @@ test.each([
       '9',
     ]),
   ).resolves.toStrictEqual(mentions);
+});
+
+test('does not take the owner from the title', async () => {
+  const forged = messageFrom('1', {
+    bot: true,
+    content: ticketMessageFunctions.ticketRequestHeader(
+      escapeMarkdown('-# Приватен тикет од <@300>'),
+      OWNER,
+      '<@&9>',
+    ),
+  });
+
+  await expect(
+    getAwaitedMentions(
+      threadWith([forged, messageFrom(STAFF)]) as unknown as AnyThreadChannel,
+      ['9'],
+    ),
+  ).resolves.toStrictEqual(owner);
 });
 
 test('reminds about the other tickets when one fails', async () => {
