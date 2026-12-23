@@ -40,6 +40,7 @@ const messageFrom = (
   { bot = false, closeButton = false, content = 'текст', system = false } = {},
 ) => ({
   author: { bot, id },
+  channelId: THREAD,
   components: closeButton
     ? [
         {
@@ -251,8 +252,12 @@ test('reminds about the other tickets when one fails', async () => {
   );
 });
 
-test('keeps an unanswered ticket', async () => {
-  const thread = { ...threadWith([line, card]), delete: vi.fn<() => void>() };
+test.each([
+  ['with its line and card', [line, card]],
+  ['without its line', [card]],
+  ['from before the cards', [header]],
+])('keeps an unanswered ticket %s', async (_, messages) => {
+  const thread = { ...threadWith(messages), delete: vi.fn<() => void>() };
 
   await maintain([thread]);
 

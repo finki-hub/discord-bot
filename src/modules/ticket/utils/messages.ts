@@ -18,12 +18,31 @@ const ROLE_REGEX = /<@&(?<role>\d+)>/gu;
 export const isHumanMessage = (message: Message): boolean =>
   !message.author.bot && !message.system;
 
-// Older modal tickets carry the footer embed; newer ones carry a text marker.
+export const hasTicketCloseButton = (
+  message: Message,
+  customId: string,
+): boolean =>
+  message.author.bot &&
+  message.components
+    .flatMap((component) =>
+      component.type === ComponentType.Container
+        ? component.components
+        : [component],
+    )
+    .some(
+      (component) =>
+        component.type === ComponentType.ActionRow &&
+        component.components.some((child) => child.customId === customId),
+    );
+
+// Older modal tickets carry the footer embed; newer ones carry a text marker, and
+// a card that is recognized by its close button should the marker be deleted.
 // Role mentions are not a reliable signal: Discord and the role cache can both
 // drop them, and an unrecognized ticket is deleted as abandoned.
 export const isTicketRequest = (message: Message): boolean =>
   message.author.bot &&
   (message.content.includes(TICKET_REQUEST_MARKER) ||
+    hasTicketCloseButton(message, getTicketCloseButtonId(message.channelId)) ||
     message.embeds.some(
       (embed) => embed.footer?.text === TICKET_REQUEST_FOOTER,
     ));
@@ -51,23 +70,6 @@ const disableIn = <T extends APIMessageTopLevelComponent>(component: T): T => {
       }
     : component;
 };
-
-export const hasTicketCloseButton = (
-  message: Message,
-  customId: string,
-): boolean =>
-  message.author.bot &&
-  message.components
-    .flatMap((component) =>
-      component.type === ComponentType.Container
-        ? component.components
-        : [component],
-    )
-    .some(
-      (component) =>
-        component.type === ComponentType.ActionRow &&
-        component.components.some((child) => child.customId === customId),
-    );
 
 // The message as it is, but with its buttons disabled.
 export const disableButtons = (

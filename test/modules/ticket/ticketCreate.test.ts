@@ -5,6 +5,7 @@ import {
   type Guild,
   type Message,
   MessageFlags,
+  MessageFlagsBitField,
   type ModalSubmitInteraction,
   type TextChannel,
 } from 'discord.js';
@@ -324,9 +325,9 @@ describe('closing a ticket', () => {
   const row = card.components.at(-1) as APIMessageTopLevelComponent;
 
   test.each([
-    ['its card', card],
-    ['the message of an older ticket', row],
-  ])('disables only the close button of %s', async (_, component) => {
+    ['its card', card, { flags: MessageFlags.IsComponentsV2 }],
+    ['the message of an older ticket', row, { flags: undefined }],
+  ])('disables only the close button of %s', async (_, component, flags) => {
     const edit = vi.fn<(payload: { components: unknown[] }) => Promise<void>>(
       async () => {},
     );
@@ -344,6 +345,7 @@ describe('closing a ticket', () => {
                 author: { bot: true },
                 components: [receivedComponent(component)],
                 edit,
+                flags: new MessageFlagsBitField(flags.flags),
               },
             ],
           ]),
@@ -360,15 +362,19 @@ describe('closing a ticket', () => {
     await closeTicket(thread.id, 'guild', 'closer');
 
     expect(otherEdit).not.toHaveBeenCalled();
-    expect(edit).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ allowedMentions: { parse: [] } }),
-    );
-    // The same but for the button.
-    expect(edit.mock.calls[0]?.[0].components).toEqual([
-      JSON.parse(
-        JSON.stringify(component).replace('"custom_id"', '"disabled":true,$&'),
-      ),
-    ]);
+    expect(edit).toHaveBeenCalledExactlyOnceWith({
+      allowedMentions: { parse: [] },
+      // The same but for the button.
+      components: [
+        JSON.parse(
+          JSON.stringify(component).replace(
+            '"custom_id"',
+            '"disabled":true,$&',
+          ),
+        ),
+      ],
+      ...flags,
+    });
   });
 });
 

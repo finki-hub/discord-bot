@@ -454,10 +454,17 @@ const disableTicketCloseButton = async (
       hasTicketCloseButton(message, customId),
     );
 
+    if (closeMessage === undefined) {
+      return;
+    }
+
     // The edit should not mention anyone again.
-    await closeMessage?.edit({
+    await closeMessage.edit({
       allowedMentions: { parse: [] },
       components: disableButtons(closeMessage),
+      ...(closeMessage.flags.has(MessageFlags.IsComponentsV2) && {
+        flags: MessageFlags.IsComponentsV2,
+      }),
     });
   } catch (error: unknown) {
     logger.warn(
