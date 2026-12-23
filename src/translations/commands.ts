@@ -32,6 +32,7 @@ export const commandResponses = {
     'Овој разговор повеќе не може да продолжи. Постави го прашањето повторно со `/ask`.',
   chatHistoryDeleteConfirm:
     'Ќе се избришат сите твои зачувани разговори со ботот на Discord и оценките на одговорите. Ова не може да се врати.',
+  chatHistoryDeleting: 'Разговорите се бришат...',
   chatStorageNotice,
   configurationReloaded: 'Конфигурацијата и податоците се освежени.',
   configurationReloading: 'Се освежуваат конфигурацијата и податоците...',

@@ -9,7 +9,7 @@ export type InteractionCall = {
   readonly payload: unknown;
 };
 export type InteractionCallKind =
-  'defer' | 'delete' | 'edit' | 'followUp' | 'reply';
+  'defer' | 'delete' | 'edit' | 'followUp' | 'reply' | 'update';
 export type InteractionState = {
   deferred: boolean;
   ephemeral: boolean;
@@ -92,9 +92,9 @@ export const fakeInteraction = (
 export const fakeButton = (customId: string, userId: string) => {
   const { interaction, state } = fakeInteraction(customId, '', userId);
   Object.assign(interaction, {
-    deferUpdate: () => {
-      state.deferred = true;
-      state.calls.push({ kind: 'defer', payload: undefined });
+    update: (payload: unknown) => {
+      state.replied = true;
+      state.calls.push({ kind: 'update', payload });
       return Promise.resolve();
     },
   });

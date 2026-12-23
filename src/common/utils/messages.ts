@@ -1,5 +1,4 @@
 import {
-  type ButtonInteraction,
   type ChatInputCommandInteraction,
   codeBlock,
   type Message,
@@ -46,7 +45,7 @@ type StreamReplyOptions = {
 };
 
 export const safeEphemeralReplyToInteraction = async (
-  interaction: ButtonInteraction | StreamableInteraction,
+  interaction: StreamableInteraction,
   content: string,
 ): Promise<void> => {
   if (interaction.deferred) {

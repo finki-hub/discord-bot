@@ -31,6 +31,7 @@ import {
 import {
   fakeButton,
   fakeInteraction,
+  type InteractionState,
   jsonResponse,
   requestUrl,
 } from './interactionFixture.js';
@@ -152,6 +153,14 @@ test('real prompt transport sends the stable ID header and Discord context body'
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
+const expectRetryOffered = (state: InteractionState) => {
+  expect(state.calls.map(({ kind }) => kind)).toEqual(['update', 'edit']);
+  expect(state.calls[1]?.payload).toMatchObject({
+    content: commandErrors.chatHistoryDeleteFailed,
+  });
+  expect(JSON.stringify(state.calls[1])).toContain('"custom_id":"chatForget"');
+};
+
 test('the command only asks, privately, and deletes nothing', async () => {
   const fetchMock = vi.fn<typeof fetch>();
   vi.stubGlobal('fetch', fetchMock);
@@ -190,13 +199,16 @@ test('forget privately resolves caller identity and clears only their caches', a
   expect(shouldDeferCommand('chatForget')).toBe(false);
   await forget(interaction);
   expect(state.calls).toEqual([
-    { kind: 'defer', payload: undefined },
     {
-      kind: 'edit',
+      kind: 'update',
       payload: {
         components: [],
-        content: commandResponseFunctions.chatHistoryDeleted(3, 1),
+        content: commandResponses.chatHistoryDeleting,
       },
+    },
+    {
+      kind: 'edit',
+      payload: commandResponseFunctions.chatHistoryDeleted(3, 1),
     },
   ]);
   expect(requests.map(({ method, url }) => [method, url.pathname])).toEqual([
@@ -236,9 +248,7 @@ test.each(['http', 'network', 'invalid-response'])(
     );
     const { interaction, state } = fakeButton('chatForget', DISCORD_ID);
     await forget(interaction);
-    expect(state.calls.at(-1)?.payload).toBe(
-      commandErrors.chatHistoryDeleteFailed,
-    );
+    expectRetryOffered(state);
     expect(JSON.stringify(state.calls)).not.toContain('PRIVATE');
   },
 );
@@ -251,10 +261,7 @@ test('identity failure never requests deletion and keeps the reply private', asy
   const { interaction, state } = fakeButton('chatForget', DISCORD_ID);
   await forget(interaction);
   expect(fetchMock).toHaveBeenCalledOnce();
-  expect(state.calls.at(-1)?.payload).toMatchObject({
-    content: commandErrors.llmUnavailable,
-    flags: 64,
-  });
+  expectRetryOffered(state);
 });
 
 test('missing configuration fails safely without a request', async () => {

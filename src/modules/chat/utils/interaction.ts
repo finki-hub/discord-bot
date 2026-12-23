@@ -1,5 +1,4 @@
 import {
-  type ButtonInteraction,
   type ChatInputCommandInteraction,
   type MessageContextMenuCommandInteraction,
 } from 'discord.js';
@@ -12,9 +11,7 @@ import { resolveChatUser } from './identity.js';
 import { recordChatFailure } from './outcome.js';
 
 type ChatInteraction =
-  | ButtonInteraction
-  | ChatInputCommandInteraction
-  | MessageContextMenuCommandInteraction;
+  ChatInputCommandInteraction | MessageContextMenuCommandInteraction;
 
 export const resolveInteractionChatUser = async (
   interaction: ChatInteraction,

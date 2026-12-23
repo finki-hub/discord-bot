@@ -1,4 +1,9 @@
-import { type ButtonInteraction } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  type ButtonInteraction,
+  ButtonStyle,
+} from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
 import { recordResult } from '@/common/services/interactionResult.js';
@@ -8,7 +13,7 @@ import {
   getUserConversationIds,
 } from '@/modules/chat/utils/conversation.js';
 import { forgetFeedbackContexts } from '@/modules/chat/utils/feedback.js';
-import { resolveInteractionChatUser } from '@/modules/chat/utils/interaction.js';
+import { resolveChatUser } from '@/modules/chat/utils/identity.js';
 import {
   conversationPrivacyKey,
   forgetChatUser,
@@ -17,19 +22,31 @@ import { deleteChatHistory } from '@/modules/chat/utils/requests.js';
 import {
   commandErrors,
   commandResponseFunctions,
+  commandResponses,
 } from '@/translations/commands.js';
+import { labels } from '@/translations/labels.js';
 
 export const name = 'chatForget';
 
+export const forgetComponents = () => [
+  new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(name)
+      .setLabel(labels.deleteChats)
+      .setStyle(ButtonStyle.Danger),
+  ),
+];
+
 // The button under the private `/forget` prompt, so only its owner can press it.
 export const execute = async (interaction: ButtonInteraction) => {
-  await interaction.deferUpdate();
-  const chatUser = await resolveInteractionChatUser(interaction);
-  if (chatUser === null) {
-    return;
-  }
+  // Without the button, a second press cannot start another deletion.
+  await interaction.update({
+    components: [],
+    content: commandResponses.chatHistoryDeleting,
+  });
 
   try {
+    const chatUser = await resolveChatUser(interaction.user);
     const deleted = await forgetChatUser(
       [
         interaction.user.id,
@@ -45,13 +62,12 @@ export const execute = async (interaction: ButtonInteraction) => {
       },
       () => deleteChatHistory(chatUser.id),
     );
-    await interaction.editReply({
-      components: [],
-      content: commandResponseFunctions.chatHistoryDeleted(
+    await interaction.editReply(
+      commandResponseFunctions.chatHistoryDeleted(
         deleted.deleted_conversations,
         deleted.deleted_feedback,
       ),
-    });
+    );
   } catch (error) {
     if (!(error instanceof ChatApiError)) {
       throw error;
@@ -61,7 +77,9 @@ export const execute = async (interaction: ButtonInteraction) => {
       guildId: interaction.guild?.id,
     });
     recordResult(interaction, { outcome: 'error' });
-    // The button stays, so the user can try again.
-    await interaction.editReply(commandErrors.chatHistoryDeleteFailed);
+    await interaction.editReply({
+      components: forgetComponents(),
+      content: commandErrors.chatHistoryDeleteFailed,
+    });
   }
 };
