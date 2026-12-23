@@ -15,6 +15,7 @@ vi.mock('@/modules/room/utils/data.js', () => ({
   getRooms,
   getRoomTimetable: () => null,
 }));
+vi.mock('@/modules/room/utils/staff.js', () => ({ getRoomStaff: () => [] }));
 vi.mock('@/modules/room/components/components.js', () => ({
   getRoomComponent: () => ({}),
 }));

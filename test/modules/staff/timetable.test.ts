@@ -66,7 +66,7 @@ describe('the timetable of a staff member', () => {
   test('has a button only when there are classes', () => {
     const staff = StaffSchema.parse(row);
     const textOf = (timetable?: string) =>
-      JSON.stringify(getStaffComponent(staff, null, timetable).toJSON());
+      JSON.stringify(getStaffComponent(staff, { timetable }).toJSON());
 
     expect(textOf(link)).toContain(link);
     expect(textOf(link)).toContain(labels.timetable);

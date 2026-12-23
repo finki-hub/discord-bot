@@ -88,13 +88,30 @@ const addHeader = (containerBuilder: ContainerBuilder, information: Staff) => {
   );
 };
 
-// `consultations`: the coming ones, an empty list for none scheduled, or
-// null when unknown (the card then keeps only the link). `timetable`: the staff
-// member's page on the timetables site, when they have classes.
+// The most courses the card names before "(+N)".
+const COURSES_SHOWN = 10;
+
+const coursesText = (courses: string[]) => {
+  const shown = courses.slice(0, COURSES_SHOWN).join(', ');
+  const rest = courses.length - COURSES_SHOWN;
+
+  return rest > 0 ? `${shown} (+${rest})` : shown;
+};
+
+// What the card shows beside the staff list.
+type StaffExtras = {
+  // The coming ones, an empty list for none scheduled, or null when unknown
+  // (the card then keeps only the link).
+  consultations?: Consultations | null;
+  // The names of the courses the staff member teaches.
+  courses?: string[];
+  // Their page on the timetables site, when they have classes.
+  timetable?: string | undefined;
+};
+
 export const getStaffComponent = (
   information: Staff,
-  consultations: Consultations | null = null,
-  timetable?: string,
+  { consultations = null, courses = [], timetable }: StaffExtras = {},
 ) => {
   const containerBuilder = createCard();
 
@@ -110,6 +127,10 @@ export const getStaffComponent = (
     const email = hyperlink(information.email, `mailto:${information.email}`);
 
     facts.push(`**${labels.email}:** ${email}`);
+  }
+
+  if (courses.length > 0) {
+    facts.push(`**${labels.courses}:** ${coursesText(courses)}`);
   }
 
   if (facts.length > 0) {

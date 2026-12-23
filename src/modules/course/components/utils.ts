@@ -31,7 +31,7 @@ const resolveStaff = (names: string[]): StaffEntry[] =>
 const formatEntries = (entries: StaffEntry[]): string =>
   entries
     .map(({ name, profile }) => formatStaffMember(name, profile))
-    .join('\n');
+    .join(', ');
 
 const MAX_CONTENT_LENGTH = 3_500;
 
@@ -90,7 +90,9 @@ const plainNames = (entries: StaffEntry[]) => {
   const shown = entries.slice(0, PLAIN_STAFF_SHOWN).map(({ name }) => name);
   const rest = entries.length - PLAIN_STAFF_SHOWN;
 
-  return (rest > 0 ? [...shown, `(+${rest})`] : shown).join('\n');
+  const names = shown.join(', ');
+
+  return rest > 0 ? `${names} (+${rest})` : names;
 };
 
 // The staff without profile links, for a card too long to carry them.

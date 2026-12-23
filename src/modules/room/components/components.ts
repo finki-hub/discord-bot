@@ -4,6 +4,7 @@ import {
   ButtonStyle,
   heading,
   HeadingLevel,
+  hyperlink,
   subtext,
 } from 'discord.js';
 
@@ -12,6 +13,7 @@ import {
   FACT_SEPARATOR,
   sectionDivider,
 } from '@/common/components/card.js';
+import { type Staff } from '@/modules/staff/schemas/Staff.js';
 import { labels } from '@/translations/labels.js';
 
 import { type Room } from '../schemas/Room.js';
@@ -19,8 +21,17 @@ import { type Room } from '../schemas/Room.js';
 const floorText = (floor: string) =>
   floor === '0' ? labels.groundFloor : `${labels.floor} ${floor}`;
 
-// `timetable`: the room's page on the timetables site, when it has classes.
-export const getRoomComponent = (information: Room, timetable?: string) => {
+type RoomExtras = {
+  // Whose office it is.
+  staff?: Array<Pick<Staff, 'name' | 'profile'>>;
+  // The room's page on the timetables site, when it has classes.
+  timetable?: string | undefined;
+};
+
+export const getRoomComponent = (
+  information: Room,
+  { staff = [], timetable }: RoomExtras = {},
+) => {
   const { capacity, description, floor, location, mrbs, name, type } =
     information;
   const card = createCard();
@@ -44,6 +55,16 @@ export const getRoomComponent = (information: Room, timetable?: string) => {
   if (description !== undefined) {
     card.addTextDisplayComponents((textDisplay) =>
       textDisplay.setContent(description),
+    );
+  }
+
+  if (staff.length > 0) {
+    const names = staff.map(({ name: staffName, profile }) =>
+      profile === undefined ? staffName : hyperlink(staffName, profile),
+    );
+
+    card.addTextDisplayComponents((textDisplay) =>
+      textDisplay.setContent(`**${labels.staff}:** ${names.join(', ')}`),
     );
   }
 

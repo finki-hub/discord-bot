@@ -14,6 +14,7 @@ import {
   recordResult,
 } from '@/common/services/interactionResult.js';
 import { safeEphemeralReplyToInteraction } from '@/common/utils/messages.js';
+import { getCoursesTaughtBy } from '@/modules/course/utils/taught.js';
 import { getStaffComponent } from '@/modules/staff/components/components.js';
 import { getConsultations } from '@/modules/staff/utils/consultations.js';
 import { getStaff, getStaffTimetable } from '@/modules/staff/utils/data.js';
@@ -81,11 +82,11 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   await interaction.editReply({
     components: [
       ...(user ? [getMentionComponent(user)] : []),
-      getStaffComponent(
-        information,
+      getStaffComponent(information, {
         consultations,
-        getStaffTimetable(information),
-      ),
+        courses: getCoursesTaughtBy(information.name),
+        timetable: getStaffTimetable(information),
+      }),
     ],
     flags: MessageFlags.IsComponentsV2,
   });

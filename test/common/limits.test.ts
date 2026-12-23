@@ -127,10 +127,12 @@ describe('the staff card', () => {
       to: '18:00',
     };
     const card = getStaffComponent(information, {
-      slots: Array.from({ length: 500 }, (_, index) => ({
-        ...consultation,
-        from: `${index}`,
-      })),
+      consultations: {
+        slots: Array.from({ length: 500 }, (_, index) => ({
+          ...consultation,
+          from: `${index}`,
+        })),
+      },
     }).toJSON();
 
     expect(componentTextLength(card)).toBeLessThan(MAX_COMPONENT_TEXT_LENGTH);
