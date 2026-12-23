@@ -16,7 +16,7 @@ const { getNthLink, getNthQuestion } = vi.hoisted(() => ({
 
 vi.mock('@/modules/faq/utils/api.js', () => ({ getNthLink, getNthQuestion }));
 
-const names = Array.from({ length: 9 }, (_, index) => `Име ${index + 1}`);
+const names = Array.from({ length: 26 }, (_, index) => `Име ${index + 1}`);
 
 describe('an entry asked for by its number', () => {
   beforeEach(() => {
@@ -42,7 +42,7 @@ describe('an entry asked for by its number', () => {
 
     expect(
       JSON.stringify(getListQuestionsComponent(questions, 1).toJSON()),
-    ).toContain('"9. Име 9"');
+    ).toContain('"26. Име 26"');
     expect(JSON.stringify(getListLinksComponent(links, 0).toJSON())).toContain(
       '1. [Име 1](https://finki.ukim.mk)',
     );

@@ -21,7 +21,10 @@ vi.mock('@/modules/room/components/components.js', () => ({
 
 const run = async (room: string) => {
   const interaction = {
+    deferred: true,
+    deleteReply: async () => {},
     editReply: async () => {},
+    followUp: async () => {},
     options: { getString: () => room, getUser: () => null },
   } as unknown as ChatInputCommandInteraction;
   await getCommonCommand('room').execute(interaction);

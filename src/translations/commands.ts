@@ -2,7 +2,7 @@ import { codeBlock, italic, unorderedList, userMention } from 'discord.js';
 
 export const commandDescriptions = {
   about: 'За Discord ботот',
-  anto: 'Преземи случајна Анто цитата',
+  anto: 'Преземи случаен Анто цитат',
   ask: 'Испрати промпт до LLM агентот',
   calendar: 'Преземи академски календар',
   'config get': 'Преземи конфигурација',

@@ -13,11 +13,7 @@ import {
 } from '@/translations/components.js';
 import { labels } from '@/translations/labels.js';
 
-import {
-  COMMANDS_PER_PAGE,
-  LINKS_PER_PAGE,
-  QUESTIONS_PER_PAGE,
-} from '../utils/constants.js';
+import { ENTRIES_PER_PAGE } from '../utils/constants.js';
 
 const LIST_COMMANDS_BUTTON_ID = 'listCommands';
 const LIST_LINKS_BUTTON_ID = 'listLinks';
@@ -33,7 +29,7 @@ export const getListCommandsComponent = (commands: string[], page: number) =>
     ),
     entriesLabel: labels.commands,
     page,
-    pageSize: COMMANDS_PER_PAGE,
+    pageSize: ENTRIES_PER_PAGE,
     title: labels.commands,
   });
 
@@ -47,7 +43,7 @@ export const getListLinksComponent = (links: Link[], page: number) =>
     ),
     entriesLabel: labels.links,
     page,
-    pageSize: LINKS_PER_PAGE,
+    pageSize: ENTRIES_PER_PAGE,
     title: labels.links,
   });
 
@@ -65,6 +61,6 @@ export const getListQuestionsComponent = (
     ),
     entriesLabel: labels.questions,
     page,
-    pageSize: QUESTIONS_PER_PAGE,
+    pageSize: ENTRIES_PER_PAGE,
     title: labels.questions,
   });

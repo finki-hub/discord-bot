@@ -7,7 +7,10 @@ import {
 import { getMentionComponent } from '@/common/components/mention.js';
 import { recordResult } from '@/common/services/interactionResult.js';
 import { nearestEntries } from '@/common/utils/entrySearch.js';
-import { allowedMentions } from '@/common/utils/messages.js';
+import {
+  allowedMentions,
+  safeEphemeralReplyToInteraction,
+} from '@/common/utils/messages.js';
 import { getLinkComponent } from '@/modules/faq/components/components.js';
 import { getSearchableLinks } from '@/modules/faq/utils/api.js';
 import {
@@ -55,7 +58,8 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
         ? nearestEntries(links ?? [], query)
         : [];
 
-    await interaction.editReply(
+    await safeEphemeralReplyToInteraction(
+      interaction,
       commandErrorFunctions.withNearest(commandErrors.linkNotFound, nearest),
     );
     recordResult(interaction, { outcome });

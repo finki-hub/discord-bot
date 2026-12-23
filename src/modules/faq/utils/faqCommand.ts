@@ -11,7 +11,10 @@ import { getMentionComponent } from '@/common/components/mention.js';
 import { recordResult } from '@/common/services/interactionResult.js';
 import { nearestEntries } from '@/common/utils/entrySearch.js';
 import { MAX_COMPONENT_TEXT_LENGTH } from '@/common/utils/limits.js';
-import { safeReplyToInteraction } from '@/common/utils/messages.js';
+import {
+  safeEphemeralReplyToInteraction,
+  safeReplyToInteraction,
+} from '@/common/utils/messages.js';
 import {
   commandDescriptions,
   commandErrorFunctions,
@@ -61,7 +64,8 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
           ? nearestEntries(questions ?? [], query)
           : [];
 
-      await interaction.editReply(
+      await safeEphemeralReplyToInteraction(
+        interaction,
         commandErrorFunctions.withNearest(commandErrors.faqNotFound, nearest),
       );
       recordResult(interaction, { outcome });

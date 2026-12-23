@@ -26,10 +26,12 @@ vi.mock('@/modules/faq/utils/api.js', () => ({
 }));
 
 const createInteraction = (userId: null | string = null, text = 'FAQ') => {
+  const deleteReply = vi.fn<() => Promise<void>>(async () => {});
   const editReply = vi.fn<(payload: unknown) => Promise<void>>(async () => {});
   const followUp = vi.fn<(payload: unknown) => Promise<void>>(async () => {});
   const interaction = {
     deferred: true,
+    deleteReply,
     editReply,
     followUp,
     options: {
@@ -38,7 +40,7 @@ const createInteraction = (userId: null | string = null, text = 'FAQ') => {
     },
   } as unknown as ChatInputCommandInteraction;
 
-  return { editReply, followUp, interaction };
+  return { deleteReply, editReply, followUp, interaction };
 };
 
 const setQuestion = (content: string, links: Question['links'] = null) => {
@@ -115,11 +117,14 @@ describe('/faq long answers', () => {
 const ask = async (text: string, available: null | SearchableEntry[]) => {
   mocks.getClosestQuestion.mockResolvedValue(null);
   mocks.getSearchableQuestions.mockResolvedValue(available);
-  const { editReply, interaction } = createInteraction(null, text);
+  const { deleteReply, followUp, interaction } = createInteraction(null, text);
 
   await getCommonCommand('faq').execute(interaction);
 
-  return { outcome: resultOf(interaction).outcome, reply: editReply };
+  // Only the asker sees it, instead of the public reply.
+  expect(deleteReply).toHaveBeenCalledOnce();
+
+  return { outcome: resultOf(interaction).outcome, reply: followUp };
 };
 
 describe('/faq without a match', () => {
@@ -132,9 +137,10 @@ describe('/faq without a match', () => {
     const { outcome, reply } = await ask('распоред', questions);
 
     expect(outcome).toBe('not_found');
-    expect(reply).toHaveBeenCalledExactlyOnceWith(
-      'Прашањето не постои. Можеби барате:\n- Испитни сесии',
-    );
+    expect(reply).toHaveBeenCalledExactlyOnceWith({
+      content: 'Прашањето не постои. Можеби барате:\n- Испитни сесии',
+      flags: MessageFlags.Ephemeral,
+    });
   });
 
   test.each([
@@ -146,6 +152,9 @@ describe('/faq without a match', () => {
     const { outcome, reply } = await ask(text, available);
 
     expect(outcome).toBe(expected);
-    expect(reply).toHaveBeenCalledExactlyOnceWith(commandErrors.faqNotFound);
+    expect(reply).toHaveBeenCalledExactlyOnceWith({
+      content: commandErrors.faqNotFound,
+      flags: MessageFlags.Ephemeral,
+    });
   });
 });
