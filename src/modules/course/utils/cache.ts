@@ -1,15 +1,20 @@
-const state: { transformedCourses: Array<[string, string]> | null } = {
-  transformedCourses: null,
+import type { SearchEntry } from '@/common/utils/searchRank.js';
+
+type CourseSearch = {
+  readonly abbreviations: SearchEntry[];
+  readonly names: SearchEntry[];
 };
 
-export const getTransformedCourses = () => state.transformedCourses;
-
-export const setTransformedCourses = (
-  courses: Array<[string, string]>,
-): void => {
-  state.transformedCourses = courses;
+const state: { courseSearch: CourseSearch | null } = {
+  courseSearch: null,
 };
 
-export const clearTransformedCourses = () => {
-  state.transformedCourses = null;
+export const getCourseSearch = () => state.courseSearch;
+
+export const setCourseSearch = (search: CourseSearch): void => {
+  state.courseSearch = search;
+};
+
+export const clearCourseSearch = () => {
+  state.courseSearch = null;
 };

@@ -5,7 +5,7 @@ import {
 
 import { ACCREDITATION_YEARS } from '../constants.js';
 import { type Course, CourseSchema } from '../schemas/Course.js';
-import { clearTransformedCourses } from './cache.js';
+import { clearCourseSearch } from './cache.js';
 
 const state: { courses: Course[] } = {
   courses: [],
@@ -17,7 +17,7 @@ export const reloadCourses = async () => {
     label: 'courses',
     onLoaded: (data: Course[]) => {
       state.courses = data;
-      clearTransformedCourses();
+      clearCourseSearch();
     },
     schema: CourseSchema.array(),
   });
@@ -44,6 +44,20 @@ export const getCourseNameVariants = (): Array<[string, string]> =>
 
     return variants;
   });
+
+// The other names a course card shows, by the field of courses.json.
+const otherNames = (field: string) => (): Array<[string, string]> =>
+  state.courses.flatMap((course) => {
+    const other = course[field];
+
+    return typeof other === 'string' && other.trim() !== ''
+      ? [[other.trim(), course.name]]
+      : [];
+  });
+
+export const getCourseAbbreviations = otherNames('abbreviation');
+
+export const getCourseEnglishNames = otherNames('name-en');
 
 export const getCourse = (name: string): Course | undefined =>
   state.courses.find(

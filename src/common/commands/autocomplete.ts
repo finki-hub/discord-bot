@@ -1,3 +1,9 @@
+import {
+  type SearchEntry,
+  searchRank,
+  toQuery,
+} from '@/common/utils/searchRank.js';
+
 // Discord caps choice names and string values at 100 characters. Values are
 // truncated rather than dropped because the current callers resolve a
 // selection through fuzzy search, so a prefix still identifies the entry.
@@ -14,18 +20,32 @@ const toChoice = (value: string) => ({
   value: value.slice(0, MAX_CHOICE_VALUE_LENGTH),
 });
 
+// The best matches first, and equally good ones in the order of the options.
 export const createAutocompleteOptions = (
-  options: Array<[string, string]>,
+  options: SearchEntry[],
   term: string,
 ) => {
-  const normalizedTerm = term.trim().toLowerCase();
+  const query = toQuery(term);
+  const matches = options
+    .flatMap(([key, value]) => {
+      const rank = searchRank(key, query);
 
-  return options
-    .filter(([key]) => key.toLowerCase().includes(normalizedTerm))
-    .map(([, value]) => toChoice(value))
-    .filter(
-      (choice, index, array) =>
-        array.findIndex((item) => item.value === choice.value) === index,
-    )
-    .slice(0, MAX_CHOICES);
+      return rank === null ? [] : { rank, value };
+    })
+    .toSorted((a, b) => a.rank - b.rank);
+  const choices = new Map<string, ReturnType<typeof toChoice>>();
+
+  for (const { value } of matches) {
+    const choice = toChoice(value);
+
+    if (!choices.has(choice.value)) {
+      choices.set(choice.value, choice);
+    }
+
+    if (choices.size === MAX_CHOICES) {
+      break;
+    }
+  }
+
+  return choices.values().toArray();
 };

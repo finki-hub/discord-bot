@@ -1,3 +1,5 @@
+import type { SearchEntry } from './searchRank.js';
+
 const transformations: Record<string, string[]> = {
   а: ['a'],
   А: ['A'],
@@ -97,18 +99,16 @@ export const createTransliterationSearchMap = (options: string[]) => {
   return results;
 };
 
-export const createTransliterationSearchMapFromEntries = (
-  entries: Array<[string, string]>,
-) => {
-  const results: Record<string, string> = {};
-
-  for (const [searchTerm, canonicalName] of entries) {
-    for (const transformedOption of transform(searchTerm)) {
-      results[transformedOption] = canonicalName;
-    }
-
-    results[searchTerm] = canonicalName;
-  }
-
-  return results;
-};
+// Every way to write each entry's term. Unlike the map, it keeps the order and
+// the entries that share a term.
+export const transliterateEntries = (
+  entries: readonly SearchEntry[],
+): SearchEntry[] =>
+  entries
+    .filter(([term]) => term !== '')
+    .flatMap(([term, value]) =>
+      [...new Set([term, ...transform(term)])].map((written): SearchEntry => [
+        written,
+        value,
+      ]),
+    );

@@ -75,3 +75,43 @@ test('keeps names at the limit untouched', () => {
 
   expect(option).toEqual({ name, value: name });
 });
+
+test('puts the names that start with the term first', () => {
+  const names = [
+    'Инфраструктурно програмирање',
+    'Напредно структурно програмирање',
+    'Структурно програмирање',
+  ];
+
+  expect(
+    createAutocompleteOptions(
+      names.map((name) => [name, name]),
+      'структурно',
+    ).map(({ name }) => name),
+  ).toEqual([names[2], names[1], names[0]]);
+});
+
+test('finds the words in any order', () => {
+  expect(
+    createAutocompleteOptions(
+      [
+        ['Александар Стојменски', 'Александар Стојменски'],
+        ['Александар Тенев', 'Александар Тенев'],
+      ],
+      'стојменски александар',
+    ),
+  ).toEqual([
+    { name: 'Александар Стојменски', value: 'Александар Стојменски' },
+  ]);
+});
+
+test('keeps the order of equally good choices', () => {
+  const names = ['2026/2027 Јуни', '2025/2026 Јуни', '2024/2025 Јуни'];
+
+  expect(
+    createAutocompleteOptions(
+      names.map((name) => [name, name]),
+      'јуни',
+    ).map(({ name }) => name),
+  ).toEqual(names);
+});
