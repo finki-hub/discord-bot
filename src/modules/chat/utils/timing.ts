@@ -4,16 +4,9 @@ import { logger } from '@/common/logger/index.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 
 const MAX_MESSAGE_LENGTH = 2_000;
-const FOOTNOTE_START = '\n-# ⏱ ';
 
 const formatDuration = (ms: number) =>
   ms >= 1_000 ? `${(ms / 1_000).toFixed(1)}s` : `${Math.round(ms)}ms`;
-
-// The answer itself, without the footnote added below it.
-export const withoutFootnote = (content: string): string => {
-  const start = content.lastIndexOf(FOOTNOTE_START);
-  return start === -1 ? content : content.slice(0, start);
-};
 
 type FootnoteOptions = {
   // Ephemeral messages cannot be re-fetched, so callers editing one pass its
@@ -31,8 +24,8 @@ export const appendTimingFootnote = async (
     return false;
   }
 
-  const parts = [formatDuration(Date.now() - startedAt), notice];
-  const footnote = `${FOOTNOTE_START}${parts.filter((part) => part !== undefined).join(' · ')}`;
+  const parts = [`⏱ ${formatDuration(Date.now() - startedAt)}`, notice];
+  const footnote = `\n-# ${parts.filter((part) => part !== undefined).join(' · ')}`;
 
   try {
     // Re-fetch first: the streaming loop edits the answer in place (through the

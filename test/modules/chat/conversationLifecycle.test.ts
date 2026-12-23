@@ -146,20 +146,21 @@ const followUpMessage = (
 
 const replyToUnknownAnswer = ({
   author = 'bot',
-  createdTimestamp = 0,
   customId = 'chatFeedback:like:response:asker',
-} = {}) =>
-  Object.assign(followUpMessage('old-answer', 'next'), {
+} = {}) => {
+  const reply = vi.fn<(options: unknown) => Promise<void>>(async () => {});
+  const message = Object.assign(followUpMessage('old-answer', 'next'), {
     client: { user: { id: 'bot' } },
     fetchReference: async () => ({
       components: [
         { components: [{ customId }], type: ComponentType.ActionRow },
       ],
-      content: 'old answer\n-# ⏱ 1.0s · notice',
-      createdTimestamp,
     }),
     mentions: { repliedUser: { id: author } },
+    reply,
   });
+  return { message, reply };
+};
 
 describe('conversation session lifecycle', () => {
   beforeEach(() => {
@@ -253,22 +254,25 @@ describe('conversation session lifecycle', () => {
     },
   );
 
-  test('a reply to an answer from before a restart continues from it', async () => {
-    await handleChatMessage(replyToUnknownAnswer());
-    expect(mocks.sendPrompt.mock.calls[0]?.[0].messages).toEqual([
-      { content: 'old answer', role: 'assistant' },
-      { content: 'next', role: 'user' },
-    ]);
-  });
-
-  test.each([
-    { author: 'someone' },
-    { customId: 'pagination:next' },
-    { createdTimestamp: Date.now() + 60_000 },
-  ])('a reply to another or a forgotten answer is ignored: %o', async (of) => {
-    await handleChatMessage(replyToUnknownAnswer(of));
+  test('a reply to an answer from before a restart is told to ask again', async () => {
+    const { message, reply } = replyToUnknownAnswer();
+    await handleChatMessage(message);
+    expect(reply).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        content: commandResponses.chatConversationLost,
+      }),
+    );
     expect(mocks.sendPrompt).not.toHaveBeenCalled();
   });
+
+  test.each([{ author: 'someone' }, { customId: 'pagination:next' }])(
+    'a reply to any other message is ignored: %o',
+    async (of) => {
+      const { message, reply } = replyToUnknownAnswer(of);
+      await handleChatMessage(message);
+      expect(reply).not.toHaveBeenCalled();
+    },
+  );
 
   test('long answers fall back to one private storage notice without truncation', async () => {
     mocks.content = 'a'.repeat(2_000);

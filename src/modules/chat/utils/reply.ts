@@ -44,7 +44,7 @@ import {
   sendPrompt,
   type StreamAccumulator,
 } from './requests.js';
-import { appendTimingFootnote, withoutFootnote } from './timing.js';
+import { appendTimingFootnote } from './timing.js';
 
 const COMMAND_LABEL = 'chat conversation continuation';
 
@@ -199,37 +199,26 @@ const resolveConversation = (message: Message) => {
     : { conversationId, history, inChatThread, key };
 };
 
-const STARTED_AT = Date.now() - process.uptime() * 1_000;
-
-// Conversations are kept in memory, so after a restart one is started again from
-// the answer the message replies to. A later answer is missing only because its
-// conversation was forgotten, so it stays that way.
-const restoreConversation = async (message: Message) => {
-  const messageId = message.reference?.messageId;
+// Conversations are kept in memory, so a reply to an answer from before a restart
+// cannot continue one. Says so instead of ignoring the question.
+const explainLostConversation = async (message: Message) => {
   if (
-    messageId === undefined ||
+    message.reference === null ||
     message.mentions.repliedUser?.id !== message.client.user.id
   ) {
-    return null;
+    return;
   }
 
   try {
-    const answer = await message.fetchReference();
-    const content = withoutFootnote(answer.content).trim();
-    if (
-      content === '' ||
-      answer.createdTimestamp >= STARTED_AT ||
-      !isChatAnswer(answer)
-    ) {
-      return null;
+    if (isChatAnswer(await message.fetchReference())) {
+      await message.reply({
+        allowedMentions: { repliedUser: false },
+        content: commandResponses.chatConversationLost,
+      });
     }
-    registerConversation([messageId], [{ content, role: 'assistant' }]);
   } catch {
-    // The answer was deleted, or the bot can no longer read the channel.
-    return null;
+    // Best-effort: the answer may be deleted or the channel closed to the bot.
   }
-
-  return resolveConversation(message);
 };
 
 export const handleChatMessage = async (message: Message) => {
@@ -237,9 +226,9 @@ export const handleChatMessage = async (message: Message) => {
     return;
   }
 
-  const conversation =
-    resolveConversation(message) ?? (await restoreConversation(message));
+  const conversation = resolveConversation(message);
   if (conversation === null) {
+    await explainLostConversation(message);
     return;
   }
 
