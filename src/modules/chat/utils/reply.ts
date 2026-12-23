@@ -30,7 +30,11 @@ import {
   rememberConversationParticipant,
 } from './conversation.js';
 import { messageDiscordContext } from './discordContext.js';
-import { attachFeedbackButtons, rememberFeedbackContext } from './feedback.js';
+import {
+  attachFeedbackButtons,
+  isChatAnswer,
+  rememberFeedbackContext,
+} from './feedback.js';
 import { resolveChatUser } from './identity.js';
 import { beginChatOperations, conversationPrivacyKey } from './privacy.js';
 import {
@@ -40,7 +44,7 @@ import {
   sendPrompt,
   type StreamAccumulator,
 } from './requests.js';
-import { appendTimingFootnote } from './timing.js';
+import { appendTimingFootnote, withoutFootnote } from './timing.js';
 
 const COMMAND_LABEL = 'chat conversation continuation';
 
@@ -195,12 +199,46 @@ const resolveConversation = (message: Message) => {
     : { conversationId, history, inChatThread, key };
 };
 
+const STARTED_AT = Date.now() - process.uptime() * 1_000;
+
+// Conversations are kept in memory, so after a restart one is started again from
+// the answer the message replies to. A later answer is missing only because its
+// conversation was forgotten, so it stays that way.
+const restoreConversation = async (message: Message) => {
+  const messageId = message.reference?.messageId;
+  if (
+    messageId === undefined ||
+    message.mentions.repliedUser?.id !== message.client.user.id
+  ) {
+    return null;
+  }
+
+  try {
+    const answer = await message.fetchReference();
+    const content = withoutFootnote(answer.content).trim();
+    if (
+      content === '' ||
+      answer.createdTimestamp >= STARTED_AT ||
+      !isChatAnswer(answer)
+    ) {
+      return null;
+    }
+    registerConversation([messageId], [{ content, role: 'assistant' }]);
+  } catch {
+    // The answer was deleted, or the bot can no longer read the channel.
+    return null;
+  }
+
+  return resolveConversation(message);
+};
+
 export const handleChatMessage = async (message: Message) => {
   if (message.author.bot) {
     return;
   }
 
-  const conversation = resolveConversation(message);
+  const conversation =
+    resolveConversation(message) ?? (await restoreConversation(message));
   if (conversation === null) {
     return;
   }

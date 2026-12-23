@@ -1,4 +1,5 @@
 import {
+  ComponentType,
   type Message,
   type MessageEditOptions,
   MessageFlags,
@@ -9,6 +10,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 import type * as MessageUtils from '@/common/utils/messages.js';
 import type { SendPromptOptions } from '@/modules/chat/schemas/Chat.js';
+import type * as Feedback from '@/modules/chat/utils/feedback.js';
 import type * as Requests from '@/modules/chat/utils/requests.js';
 
 import { execute as ask } from '@/modules/chat/commands/chat/ask.js';
@@ -88,7 +90,8 @@ async function streamReply(
     },
   ] as unknown as Message[];
 }
-vi.mock('@/modules/chat/utils/feedback.js', () => ({
+vi.mock('@/modules/chat/utils/feedback.js', async (original) => ({
+  ...(await original<typeof Feedback>()),
   attachFeedbackButtons: mocks.attachFeedbackButtons,
   rememberFeedbackContext: mocks.rememberFeedbackContext,
 }));
@@ -135,9 +138,28 @@ const followUpMessage = (
     content,
     guild: null,
     guildId: 'reply-guild',
+    client: { user: { id: 'bot' } },
     id: `question-${content}`,
+    mentions: { repliedUser: null },
     reference: thread ? null : { messageId: reference },
   }) as unknown as Message;
+
+const replyToUnknownAnswer = ({
+  author = 'bot',
+  createdTimestamp = 0,
+  customId = 'chatFeedback:like:response:asker',
+} = {}) =>
+  Object.assign(followUpMessage('old-answer', 'next'), {
+    client: { user: { id: 'bot' } },
+    fetchReference: async () => ({
+      components: [
+        { components: [{ customId }], type: ComponentType.ActionRow },
+      ],
+      content: 'old answer\n-# ⏱ 1.0s · notice',
+      createdTimestamp,
+    }),
+    mentions: { repliedUser: { id: author } },
+  });
 
 describe('conversation session lifecycle', () => {
   beforeEach(() => {
@@ -230,6 +252,23 @@ describe('conversation session lifecycle', () => {
       );
     },
   );
+
+  test('a reply to an answer from before a restart continues from it', async () => {
+    await handleChatMessage(replyToUnknownAnswer());
+    expect(mocks.sendPrompt.mock.calls[0]?.[0].messages).toEqual([
+      { content: 'old answer', role: 'assistant' },
+      { content: 'next', role: 'user' },
+    ]);
+  });
+
+  test.each([
+    { author: 'someone' },
+    { customId: 'pagination:next' },
+    { createdTimestamp: Date.now() + 60_000 },
+  ])('a reply to another or a forgotten answer is ignored: %o', async (of) => {
+    await handleChatMessage(replyToUnknownAnswer(of));
+    expect(mocks.sendPrompt).not.toHaveBeenCalled();
+  });
 
   test('long answers fall back to one private storage notice without truncation', async () => {
     mocks.content = 'a'.repeat(2_000);
