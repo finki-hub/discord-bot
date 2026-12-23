@@ -7,8 +7,9 @@ export type SearchEntry = [term: string, value: string];
 const EXACT = 0;
 const STARTS_WITH_QUERY = 1;
 const STARTS_WITH_FIRST_WORD = 2;
-const WORD_STARTS = 3;
-const CONTAINS = 4;
+const WHOLE_WORDS = 3;
+const WORD_STARTS = 4;
+const CONTAINS = 5;
 
 const WHITESPACE = /\s+/u;
 const WORD_SEPARATOR = /[\s(),./–-]+/u;
@@ -38,7 +39,8 @@ export const searchRank = (term: string, { phrase, words }: Query) => {
     return STARTS_WITH_QUERY;
   }
 
-  const termWords = text.split(WORD_SEPARATOR);
+  // Both ways, since a word of the query can have a separator in it.
+  const termWords = [...text.split(WHITESPACE), ...text.split(WORD_SEPARATOR)];
 
   if (
     words.some((word) =>
@@ -48,7 +50,13 @@ export const searchRank = (term: string, { phrase, words }: Query) => {
     return CONTAINS;
   }
 
-  return text.startsWith(words[0] ?? '') ? STARTS_WITH_FIRST_WORD : WORD_STARTS;
+  if (text.startsWith(words[0] ?? '')) {
+    return STARTS_WITH_FIRST_WORD;
+  }
+
+  return words.every((word) => termWords.includes(word))
+    ? WHOLE_WORDS
+    : WORD_STARTS;
 };
 
 export const exactEntry = (entries: readonly SearchEntry[], text: string) => {
