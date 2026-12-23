@@ -12,8 +12,15 @@ import {
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getSessionComponent } from '@/modules/session/components/components.js';
 import { getSessions } from '@/modules/session/utils/data.js';
-import { getClosestSession } from '@/modules/session/utils/search.js';
-import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import {
+  getClosestSession,
+  getNearestSessions,
+} from '@/modules/session/utils/search.js';
+import {
+  commandDescriptions,
+  commandErrorFunctions,
+  commandErrors,
+} from '@/translations/commands.js';
 
 export const name = 'session';
 
@@ -45,7 +52,12 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     recordResult(interaction, {
       outcome: missingOutcome(Object.keys(getSessions())),
     });
-    await interaction.editReply(commandErrors.sessionNotFound);
+    await interaction.editReply(
+      commandErrorFunctions.withNearest(
+        commandErrors.sessionNotFound,
+        getNearestSessions(session),
+      ),
+    );
 
     return;
   }

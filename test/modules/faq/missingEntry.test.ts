@@ -2,7 +2,10 @@ import { expect, test } from 'vitest';
 
 import { missingEntryOutcome } from '@/modules/faq/utils/search.js';
 
-const names = ['Запишување семестар', 'Студентска служба'];
+const names = ['Запишување семестар', 'Студентска служба'].map((name) => ({
+  content: '',
+  name,
+}));
 
 test.each([
   ['the names could not be read', null, 'служба', 'unavailable'],

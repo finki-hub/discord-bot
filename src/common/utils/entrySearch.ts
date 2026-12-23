@@ -1,15 +1,15 @@
-import { searchRank, toQuery } from '@/common/utils/searchRank.js';
-
-import type { SearchableQuestion } from '../schemas/Question.js';
-
+import { searchRank, toQuery } from './searchRank.js';
 import { SYNONYMS } from './synonyms.js';
 import { isMistypedWord, isSameWord, normalize, toWords } from './words.js';
 
-// How a question matches, the best first. Below them are the ranks of a title
+// What is searched: by its name first, and then by its content.
+export type SearchableEntry = { content: string; name: string };
+
+// How an entry matches, the best first. Below them are the ranks of a title
 // that has the very words, and in between the ones with a similar title.
 const SIMILAR_TITLE = 10;
 const INSIDE_WORDS = 11;
-const IN_ANSWER = 12;
+const IN_CONTENT = 12;
 const SOME_WORDS = 13;
 
 // The rank `searchRank` gives to words found only inside of other words.
@@ -29,35 +29,35 @@ const synonyms = SYNONYMS.map(([typed, used]) => ({
   used: used.map((word) => normalize(word)),
 }));
 
-type IndexedQuestion = {
-  answer: string[];
+type IndexedEntry = {
+  content: string[];
   name: string;
   order: number;
   title: string;
   titleWords: string[];
 };
 
-const indexes = new WeakMap<readonly SearchableQuestion[], IndexedQuestion[]>();
+const indexes = new WeakMap<readonly SearchableEntry[], IndexedEntry[]>();
 
-const indexOf = (questions: readonly SearchableQuestion[]) => {
-  const existing = indexes.get(questions);
+const indexOf = (entries: readonly SearchableEntry[]) => {
+  const existing = indexes.get(entries);
 
   if (existing !== undefined) {
     return existing;
   }
 
-  const index = questions.map(({ content, name }, order) => {
+  const index = entries.map(({ content, name }, order) => {
     const title = normalize(name);
 
     return {
-      answer: [...new Set(toWords(normalize(content)))],
+      content: [...new Set(toWords(normalize(content)))],
       name,
       order,
       title,
       titleWords: toWords(title),
     };
   });
-  indexes.set(questions, index);
+  indexes.set(entries, index);
 
   return index;
 };
@@ -82,27 +82,27 @@ const inTitle = (words: string[], meaning: string[]) =>
     ),
   );
 
-const inAnswer = (words: string[], meaning: string[]) =>
+const inContent = (words: string[], meaning: string[]) =>
   words.some((word) => meaning.some((written) => isSameWord(word, written)));
 
-type Match = { question: IndexedQuestion; rank: number; titleHits: number };
+type Match = { entry: IndexedEntry; rank: number; titleHits: number };
 
-const matchQuestions = (
-  questions: readonly SearchableQuestion[],
+const matchEntries = (
+  entries: readonly SearchableEntry[],
   text: string,
 ): Match[] => {
   const normalized = normalize(text);
   const query = toQuery(normalized);
   const meanings = toMeanings(normalized);
 
-  return indexOf(questions)
-    .flatMap((question): Match[] => {
-      const literal = searchRank(question.title, query);
+  return indexOf(entries)
+    .flatMap((entry): Match[] => {
+      const literal = searchRank(entry.title, query);
       const found = meanings.map((meaning) =>
-        inTitle(question.titleWords, meaning),
+        inTitle(entry.titleWords, meaning),
       );
       const titleHits = found.filter(Boolean).length;
-      const match = (rank: number) => [{ question, rank, titleHits }];
+      const match = (rank: number) => [{ entry, rank, titleHits }];
 
       if (literal !== null && literal !== CONTAINS) {
         return match(literal);
@@ -120,10 +120,10 @@ const matchQuestions = (
         meanings.length > 0 &&
         meanings.every(
           (meaning, index) =>
-            found[index] === true || inAnswer(question.answer, meaning),
+            found[index] === true || inContent(entry.content, meaning),
         )
       ) {
-        return match(IN_ANSWER);
+        return match(IN_CONTENT);
       }
 
       return titleHits > 0 ? match(SOME_WORDS) : [];
@@ -132,48 +132,47 @@ const matchQuestions = (
       (a, b) =>
         a.rank - b.rank ||
         b.titleHits - a.titleHits ||
-        a.question.order - b.question.order,
+        a.entry.order - b.entry.order,
     );
 };
 
-// The names of the questions a text can mean, the best first.
-export const suggestQuestions = (
-  questions: readonly SearchableQuestion[],
+// The names of the entries a text can mean, the best first.
+export const suggestEntries = (
+  entries: readonly SearchableEntry[],
   text: string,
 ) =>
-  matchQuestions(questions, text)
+  matchEntries(entries, text)
     .filter(({ rank }) => rank !== SOME_WORDS)
-    .map(({ question }) => question.name);
+    .map(({ entry }) => entry.name);
 
-// The name of the question a text means, if some title says so: the shortest of
-// the equally good ones.
-export const findQuestion = (
-  questions: readonly SearchableQuestion[],
+// The names of the entries whose title says they are what a text means, all as
+// good as each other.
+export const findEntries = (
+  entries: readonly SearchableEntry[],
   text: string,
-): string | undefined => {
+): string[] => {
   if (text.trim() === '') {
-    return undefined;
+    return [];
   }
 
-  const matches = matchQuestions(questions, text);
+  const matches = matchEntries(entries, text);
   const best = matches[0]?.rank;
 
   return best === undefined || best > SIMILAR_TITLE
-    ? undefined
+    ? []
     : matches
         .filter(({ rank }) => rank === best)
-        .toSorted(
-          (a, b) => a.question.title.length - b.question.title.length,
-        )[0]?.question.name;
+        .map(({ entry }) => entry.name);
 };
 
-// The names of the questions closest to a text that means none of them.
-export const nearestQuestions = (
-  questions: readonly SearchableQuestion[],
+const MAX_NEAREST = 5;
+
+// The names of the entries closest to a text that means none of them.
+export const nearestEntries = (
+  entries: readonly SearchableEntry[],
   text: string,
-  limit: number,
 ) =>
-  matchQuestions(questions, text)
+  matchEntries(entries, text)
     .filter(({ rank }) => rank !== INSIDE_WORDS)
-    .slice(0, limit)
-    .map(({ question }) => question.name);
+    .slice(0, MAX_NEAREST)
+    .map(({ entry }) => entry.name);

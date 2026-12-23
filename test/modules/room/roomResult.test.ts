@@ -6,15 +6,14 @@ import { resultOf } from '@/common/services/interactionResult.js';
 import { getCommonCommand } from '@/modules/room/utils/roomCommand.js';
 
 const { getRooms } = vi.hoisted(() => ({
-  getRooms: vi.fn<() => Array<{ name: string }>>(),
+  getRooms:
+    vi.fn<() => Array<{ location: string; name: string; type: string }>>(),
 }));
 
 vi.mock('@/modules/room/utils/data.js', () => ({
+  getClassroom: () => {},
   getRooms,
   getRoomTimetable: () => null,
-}));
-vi.mock('@/modules/room/utils/search.js', () => ({
-  getClosestRoom: () => null,
 }));
 vi.mock('@/modules/room/components/components.js', () => ({
   getRoomComponent: () => ({}),
@@ -30,7 +29,9 @@ const run = async (room: string) => {
 };
 
 beforeEach(() => {
-  getRooms.mockReturnValue([{ name: 'Амфитеатар' }]);
+  getRooms.mockReturnValue([
+    { location: 'МФ', name: 'Амфитеатар', type: 'Предавална' },
+  ]);
 });
 
 test('names the room as it is called, not as it was typed', async () => {

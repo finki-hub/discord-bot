@@ -1,10 +1,8 @@
 import { type ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type {
-  Question,
-  SearchableQuestion,
-} from '@/modules/faq/schemas/Question.js';
+import type { SearchableEntry } from '@/common/utils/entrySearch.js';
+import type { Question } from '@/modules/faq/schemas/Question.js';
 
 import { resultOf } from '@/common/services/interactionResult.js';
 import { getCommonCommand } from '@/modules/faq/utils/faqCommand.js';
@@ -16,7 +14,7 @@ import {
 const mocks = vi.hoisted(() => ({
   getClosestQuestion:
     vi.fn<() => Promise<null | Pick<Question, 'content' | 'links' | 'name'>>>(),
-  getSearchableQuestions: vi.fn<() => Promise<null | SearchableQuestion[]>>(),
+  getSearchableQuestions: vi.fn<() => Promise<null | SearchableEntry[]>>(),
 }));
 
 vi.mock('@/modules/faq/utils/search.js', async (importActual) => ({
@@ -114,7 +112,7 @@ describe('/faq long answers', () => {
   });
 });
 
-const ask = async (text: string, available: null | SearchableQuestion[]) => {
+const ask = async (text: string, available: null | SearchableEntry[]) => {
   mocks.getClosestQuestion.mockResolvedValue(null);
   mocks.getSearchableQuestions.mockResolvedValue(available);
   const { editReply, interaction } = createInteraction(null, text);

@@ -26,4 +26,14 @@ export const LinkSchema = z
 
 export const LinksSchema = z.array(LinkSchema);
 
+// What the search needs of a link.
+export const SearchableLinksSchema = z.array(
+  z
+    .object({ description: z.string().nullable(), name: z.string() })
+    .transform(({ description, name }) => ({
+      content: description ?? '',
+      name,
+    })),
+);
+
 export type Link = z.infer<typeof LinkSchema>;

@@ -6,7 +6,6 @@ import {
 } from '@/common/utils/data.js';
 import { getDirectusUrl } from '@/configuration/environment.js';
 
-import { clearTransformedSessions } from './cache.js';
 import { compareSessionsNewestFirst } from './order.js';
 
 const state: { sessions: Record<string, string> } = {
@@ -32,7 +31,6 @@ export const reloadSessions = async () => {
     label: 'sessions',
     onLoaded: (data: Record<string, string>) => {
       state.sessions = data;
-      clearTransformedSessions();
     },
     path: '/exam-sessions',
     schema: SessionsSchema,

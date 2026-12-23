@@ -1,4 +1,4 @@
-// What people type, and the words the questions use for it.
+// What people type, and the words the bot's data uses for it.
 export const SYNONYMS: ReadonlyArray<
   readonly [typed: string, used: readonly string[]]
 > = [
@@ -11,6 +11,7 @@ export const SYNONYMS: ReadonlyArray<
   ['домување', ['домови']],
   ['емаил', ['Outlook']],
   ['интернет', ['Eduroam']],
+  ['лаб', ['лабораторија']],
   ['магистратура', ['магистерски']],
   ['менза', ['оброк']],
   ['менување', ['промена']],
@@ -26,5 +27,6 @@ export const SYNONYMS: ReadonlyArray<
   ['смена', ['промена']],
   ['смени', ['промена']],
   ['цена', ['ценовник', 'трошоци']],
+  ['цени', ['ценовник', 'трошоци']],
   ['школарина', ['партиципација']],
 ];

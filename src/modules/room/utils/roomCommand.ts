@@ -10,10 +10,14 @@ import {
   recordResult,
 } from '@/common/services/interactionResult.js';
 import { getRooms, getRoomTimetable } from '@/modules/room/utils/data.js';
-import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import {
+  commandDescriptions,
+  commandErrorFunctions,
+  commandErrors,
+} from '@/translations/commands.js';
 
 import { getRoomComponent } from '../components/components.js';
-import { getClosestRoom } from './search.js';
+import { getClosestRoom, getNearestRooms } from './search.js';
 
 export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
   data: new SlashCommandBuilder()
@@ -34,7 +38,7 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
     const room = interaction.options.getString('room', true);
     const user = interaction.options.getUser('user');
 
-    const closestRoom = getClosestRoom(room) ?? room;
+    const closestRoom = getClosestRoom(room) ?? '';
 
     const charPos = closestRoom.indexOf('(');
     const roomName =
@@ -48,7 +52,10 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
     if (firstRoom === undefined) {
       recordResult(interaction, { outcome: missingOutcome(getRooms()) });
       await interaction.editReply({
-        content: commandErrors.roomNotFound,
+        content: commandErrorFunctions.withNearest(
+          commandErrors.roomNotFound,
+          getNearestRooms(room),
+        ),
       });
 
       return;

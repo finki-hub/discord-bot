@@ -1,31 +1,23 @@
-import Fuse from 'fuse.js';
-
-import { createTransliterationSearchMap } from '@/common/utils/transliteration.js';
+import {
+  findEntries,
+  type SearchableEntry,
+} from '@/common/utils/entrySearch.js';
 
 import {
   getLink,
-  getLinkNames,
   getNthLink,
   getNthQuestion,
   getQuestion,
+  getSearchableLinks,
   getSearchableQuestions,
 } from './api.js';
-import { findQuestion } from './questionSearch.js';
 
-const closestName = (names: string[], query: string) => {
-  const transformedNames = createTransliterationSearchMap(names);
+// The shortest of the equally good ones.
+const findQuestion = (questions: SearchableEntry[], text: string) =>
+  findEntries(questions, text).toSorted((a, b) => a.length - b.length)[0];
 
-  const fuse = new Fuse(Object.keys(transformedNames), {
-    includeScore: true,
-    threshold: 0.4,
-  });
-
-  const closestLatinName = fuse.search(query)[0]?.item;
-
-  return closestLatinName === undefined
-    ? undefined
-    : transformedNames[closestLatinName];
-};
+const findLink = (links: SearchableEntry[], text: string) =>
+  findEntries(links, text)[0];
 
 export const getClosestQuestion = async (question: number | string) => {
   // People count from 1, as /questions does, and the API from 0.
@@ -46,27 +38,25 @@ export const getClosestLink = async (link: number | string) => {
     return getNthLink(link - 1);
   }
 
-  const links = await getLinkNames();
+  const links = await getSearchableLinks();
 
-  return links === null ? null : getLink(closestName(links, link));
+  return links === null ? null : getLink(findLink(links, link));
 };
 
-// Why a question or link did not come back: `names` are the ones there are, or
+// Why a question or link did not come back: `entries` are the ones there are, or
 // null when they could not be read either.
 export const missingEntryOutcome = (
-  names: null | string[],
+  entries: null | SearchableEntry[],
   query: number | string,
-  find: (text: string) => string | undefined = (text) =>
-    closestName(names ?? [], text),
 ) => {
-  if (names === null) {
+  if (entries === null) {
     return 'unavailable';
   }
 
   const exists =
     typeof query === 'number'
-      ? query <= names.length
-      : find(query) !== undefined;
+      ? query <= entries.length
+      : findEntries(entries, query).length > 0;
 
   return exists ? 'unavailable' : 'not_found';
 };

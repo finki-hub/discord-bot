@@ -32,7 +32,3 @@ export const SearchableQuestionsSchema = z.array(
 );
 
 export type Question = z.infer<typeof QuestionSchema>;
-
-export type SearchableQuestion = z.infer<
-  typeof SearchableQuestionsSchema
->[number];
