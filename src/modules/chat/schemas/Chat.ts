@@ -2,8 +2,11 @@
 
 import { z } from 'zod';
 
+// The chat API refuses longer turns. Also the longest message Discord allows.
+export const MAX_TURN_LENGTH = 4_000;
+
 export const ConversationTurnSchema = z.object({
-  content: z.string().max(2_000),
+  content: z.string().max(MAX_TURN_LENGTH),
   role: z.enum(['assistant', 'user']),
 });
 
@@ -23,7 +26,7 @@ export const SendPromptOptionsSchema = z
     embeddingsModel: z.string().optional(),
     history: z.array(ConversationTurnSchema).max(9).optional(),
     inferenceModel: z.string().optional(),
-    prompt: z.string().min(1, 'Query must not be empty').max(2_000),
+    prompt: z.string().min(1, 'Query must not be empty').max(MAX_TURN_LENGTH),
     reasoning: z.boolean().optional(),
     userId: z.uuid(),
   })

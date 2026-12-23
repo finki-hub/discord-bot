@@ -11,7 +11,7 @@ import {
   commandResponses,
 } from '@/translations/commands.js';
 
-import { SendPromptOptionsSchema } from '../schemas/Chat.js';
+import { MAX_TURN_LENGTH, SendPromptOptionsSchema } from '../schemas/Chat.js';
 import { interactionDiscordContext } from './discordContext.js';
 import { resolveInteractionChatUser } from './interaction.js';
 import { getValidatedInferenceModel } from './requests.js';
@@ -34,7 +34,7 @@ export const getCommonCommand = (
         .setName('prompt')
         .setDescription('Промпт за LLM агентот')
         .setRequired(true)
-        .setMaxLength(2_000),
+        .setMaxLength(MAX_TURN_LENGTH),
     );
 
   if (allowPrivate) {
