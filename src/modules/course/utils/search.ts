@@ -1,9 +1,11 @@
+import { mistypedEntry, nearestEntries } from '@/common/utils/entrySearch.js';
 import {
   closestEntry,
   exactEntry,
   type SearchEntry,
 } from '@/common/utils/searchRank.js';
 import { transliterateEntries } from '@/common/utils/transliteration.js';
+import { isMistypedWord, isSameWord } from '@/common/utils/words.js';
 import {
   getCourseAbbreviations,
   getCourseEnglishNames,
@@ -45,6 +47,21 @@ export const getClosestCourse = (course: string) => {
   return (
     exactEntry(names, course) ??
     exactEntry(abbreviations, course) ??
-    closestEntry(names, course)
+    closestEntry(names, course) ??
+    mistypedEntry(
+      [...getCourseNameVariants(), ...getCourseEnglishNames()],
+      course,
+      (typed, written) =>
+        isSameWord(typed, written) || isMistypedWord(typed, written),
+    )
+  );
+};
+
+export const getNearestCourses = (course: string) => {
+  const names = new Set(getCourseNameVariants().map(([, name]) => name));
+
+  return nearestEntries(
+    [...names].map((name) => ({ content: '', name })),
+    course,
   );
 };

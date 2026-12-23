@@ -130,3 +130,13 @@ export const isMistypedWord = (a: string, b: string) => {
     distance(a, b) <= allowed
   );
 };
+
+const MIN_NAME_LENGTH = 5;
+const MIN_NAME_START = 3;
+
+// Other people's names can be as close (Милев, Мишев), so only one typo counts,
+// and not at the start.
+export const isMistypedName = (a: string, b: string) =>
+  Math.min(a.length, b.length) >= MIN_NAME_LENGTH &&
+  sharedStart(a, b) >= MIN_NAME_START &&
+  distance(a, b) <= 1;

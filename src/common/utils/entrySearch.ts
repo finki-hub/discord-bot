@@ -1,4 +1,4 @@
-import { searchRank, toQuery } from './searchRank.js';
+import { type SearchEntry, searchRank, toQuery } from './searchRank.js';
 import { SYNONYMS } from './synonyms.js';
 import { isMistypedWord, isSameWord, normalize, toWords } from './words.js';
 
@@ -166,6 +166,31 @@ export const findEntries = (
 };
 
 const MAX_NEAREST = 5;
+
+// The entry a text with typos means: the shortest one that has all its words.
+export const mistypedEntry = (
+  entries: readonly SearchEntry[],
+  text: string,
+  isWord: (typed: string, written: string) => boolean,
+): null | string => {
+  const words = toWords(normalize(text));
+
+  if (words.length === 0) {
+    return null;
+  }
+
+  const [closest] = entries
+    .filter(([term]) => {
+      const written = toWords(normalize(term));
+
+      return words.every((word) =>
+        written.some((other) => isWord(word, other)),
+      );
+    })
+    .toSorted(([a], [b]) => a.length - b.length);
+
+  return closest?.[1] ?? null;
+};
 
 // The names of the entries closest to a text that means none of them.
 export const nearestEntries = (
