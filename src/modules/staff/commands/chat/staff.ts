@@ -13,6 +13,7 @@ import {
   missingOutcome,
   recordResult,
 } from '@/common/services/interactionResult.js';
+import { safeEphemeralReplyToInteraction } from '@/common/utils/messages.js';
 import { getStaffComponent } from '@/modules/staff/components/components.js';
 import { getConsultations } from '@/modules/staff/utils/consultations.js';
 import { getStaff, getStaffTimetable } from '@/modules/staff/utils/data.js';
@@ -54,7 +55,8 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
 
   if (information === undefined) {
     recordResult(interaction, { outcome: missingOutcome(getStaff()) });
-    await interaction.editReply(
+    await safeEphemeralReplyToInteraction(
+      interaction,
       commandErrorFunctions.withNearest(
         commandErrors.staffNotFound,
         getNearestStaff(professor),

@@ -13,6 +13,7 @@ import {
   missingOutcome,
   recordResult,
 } from '@/common/services/interactionResult.js';
+import { safeEphemeralReplyToInteraction } from '@/common/utils/messages.js';
 import { getCourseComponent } from '@/modules/course/components/components.js';
 import {
   getCourse,
@@ -52,7 +53,10 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   const courseName = interaction.options.getString('course');
 
   if (courseName === null) {
-    await interaction.editReply(commandErrors.courseNotFound);
+    await safeEphemeralReplyToInteraction(
+      interaction,
+      commandErrors.courseNotFound,
+    );
     return;
   }
 
@@ -62,7 +66,8 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     recordResult(interaction, {
       outcome: missingOutcome(getCourseNameVariants()),
     });
-    await interaction.editReply(
+    await safeEphemeralReplyToInteraction(
+      interaction,
       commandErrorFunctions.withNearest(
         commandErrors.courseNotFound,
         getNearestCourses(courseName),
@@ -74,7 +79,10 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   const course = getCourse(closestCourseName);
 
   if (course === undefined) {
-    await interaction.editReply(commandErrors.courseNotFound);
+    await safeEphemeralReplyToInteraction(
+      interaction,
+      commandErrors.courseNotFound,
+    );
     return;
   }
 

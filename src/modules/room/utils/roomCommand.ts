@@ -9,6 +9,7 @@ import {
   missingOutcome,
   recordResult,
 } from '@/common/services/interactionResult.js';
+import { safeEphemeralReplyToInteraction } from '@/common/utils/messages.js';
 import { getRooms, getRoomTimetable } from '@/modules/room/utils/data.js';
 import {
   commandDescriptions,
@@ -51,12 +52,13 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
 
     if (firstRoom === undefined) {
       recordResult(interaction, { outcome: missingOutcome(getRooms()) });
-      await interaction.editReply({
-        content: commandErrorFunctions.withNearest(
+      await safeEphemeralReplyToInteraction(
+        interaction,
+        commandErrorFunctions.withNearest(
           commandErrors.roomNotFound,
           getNearestRooms(room),
         ),
-      });
+      );
 
       return;
     }

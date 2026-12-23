@@ -9,7 +9,10 @@ import {
   missingOutcome,
   recordResult,
 } from '@/common/services/interactionResult.js';
-import { allowedMentions } from '@/common/utils/messages.js';
+import {
+  allowedMentions,
+  safeEphemeralReplyToInteraction,
+} from '@/common/utils/messages.js';
 import { getSessionComponent } from '@/modules/session/components/components.js';
 import { getSessions } from '@/modules/session/utils/data.js';
 import {
@@ -52,7 +55,8 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
     recordResult(interaction, {
       outcome: missingOutcome(Object.keys(getSessions())),
     });
-    await interaction.editReply(
+    await safeEphemeralReplyToInteraction(
+      interaction,
       commandErrorFunctions.withNearest(
         commandErrors.sessionNotFound,
         getNearestSessions(session),
