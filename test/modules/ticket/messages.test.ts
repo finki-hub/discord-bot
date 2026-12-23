@@ -116,16 +116,9 @@ test.each([
     [header, messageFrom(OWNER), messageFrom(STAFF, { system: true })],
     staff,
   ],
-  [
-    'the staff answered an older ticket without a header',
-    [messageFrom(OWNER), botMessage, messageFrom(STAFF)],
-    owner,
-  ],
 ])('reminds the right side when %s', async (_, messages, mentions) => {
   await expect(
-    getAwaitedMentions(threadWith(messages) as unknown as AnyThreadChannel, [
-      '9',
-    ]),
+    getAwaitedMentions(threadWith(messages) as unknown as AnyThreadChannel),
   ).resolves.toStrictEqual(mentions);
 });
 
@@ -143,16 +136,15 @@ test('does not take the owner from the title', async () => {
   await expect(
     getAwaitedMentions(
       threadWith([forged, messageFrom(STAFF)]) as unknown as AnyThreadChannel,
-      ['9'],
     ),
   ).resolves.toStrictEqual(owner);
 });
 
-test('does not take the owner from the text of the request', async () => {
+test('mentions nobody when the header was deleted', async () => {
   const text = messageFrom('1', { bot: true, content: header.content });
   const forged = { ...text, content: text.content.replace(OWNER, '300') };
 
-  // The header was deleted, so the first message tells the owner.
+  // What is left is the owner's text, which can look like a header.
   await expect(
     getAwaitedMentions(
       threadWith([
@@ -160,17 +152,8 @@ test('does not take the owner from the text of the request', async () => {
         messageFrom(OWNER),
         messageFrom(STAFF),
       ]) as unknown as AnyThreadChannel,
-      ['9'],
     ),
-  ).resolves.toStrictEqual(owner);
-});
-
-test('mentions the staff the ticket was sent to, not the ones of its type now', async () => {
-  await expect(
-    getAwaitedMentions(threadWith([header]) as unknown as AnyThreadChannel, [
-      '10',
-    ]),
-  ).resolves.toStrictEqual(staff);
+  ).resolves.toStrictEqual({ roles: [], users: [] });
 });
 
 test('finds who wrote last in a long ticket', async () => {
@@ -221,9 +204,9 @@ test('leaves the reminder for the next time when it cannot tell whom to mention'
 });
 
 test('reminds about the other tickets when one fails', async () => {
-  const broken = threadWith([header]);
+  const broken = threadWith([header], '2');
   broken.messages.fetch.mockRejectedValue(new Error('Missing Access'));
-  const quiet = threadWith([header], '2');
+  const quiet = threadWith([header]);
 
   await maintain([broken, quiet]);
 

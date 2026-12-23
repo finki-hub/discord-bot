@@ -68,12 +68,10 @@ export type TicketMentions = {
 };
 
 // Whose turn it is to write: the owner when somebody else wrote last, else the
-// staff, also when nobody has written since the request. The older tickets
-// without a header start with their owner's message, and `typeRoles` are their
-// staff.
+// staff, also when nobody has written since the request. Nobody when there is no
+// header to tell, since a mention lets people into the ticket.
 export const getAwaitedMentions = async (
   thread: AnyThreadChannel,
-  typeRoles: string[] = [],
 ): Promise<TicketMentions> => {
   const [first, last] = await Promise.all([
     thread.messages.fetch({
@@ -88,14 +86,14 @@ export const getAwaitedMentions = async (
     ...last.values().toArray().toSorted(byTime),
   ].findLast((message) => isHumanMessage(message));
   const header = readTicketHeader(thread, earliest);
-  const ownerId =
-    header === null
-      ? earliest.find((message) => isHumanMessage(message))?.author.id
-      : header.ownerId;
 
-  return latestHuman === undefined ||
-    ownerId === undefined ||
-    latestHuman.author.id === ownerId
-    ? { roles: header?.roles ?? typeRoles, users: [] }
+  if (header?.ownerId === undefined) {
+    return { roles: [], users: [] };
+  }
+
+  const { ownerId, roles } = header;
+
+  return latestHuman === undefined || latestHuman.author.id === ownerId
+    ? { roles, users: [] }
     : { roles: [], users: [ownerId] };
 };

@@ -567,13 +567,11 @@ const maintainTicketThread = async (
   if (action.type === 'close') {
     await closeTicket(thread.id, guildId);
   } else if (action.type === 'remind') {
-    const ticketType = await getTicketType(thread, guildId);
-
     await sendTicketReminder(thread, {
       daysLeft: action.daysLeft,
       guildId,
       lastActivity: inactivity.lastActivity,
-      mentions: await getAwaitedMentions(thread, ticketType?.roles),
+      mentions: await getAwaitedMentions(thread),
       stage: action.stage,
     });
   }
