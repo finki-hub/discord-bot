@@ -1,5 +1,10 @@
 import { expect, test, vi } from 'vitest';
 
+const questions = [
+  { content: 'Еден', name: 'Прво' },
+  { content: 'Два', name: 'Второ' },
+];
+
 const loadApi = async () => {
   vi.resetModules();
   return import('@/modules/faq/utils/api.js');
@@ -22,33 +27,33 @@ test('backs off after a failed lookup when nothing is cached', async () => {
     .fn<typeof fetch>()
     .mockResolvedValue(Response.json(null, { status: 500 }));
   vi.stubGlobal('fetch', fetchMock);
-  const { getQuestionNames } = await loadApi();
+  const { getSearchableQuestions } = await loadApi();
 
-  await expect(getQuestionNames()).resolves.toBeNull();
+  await expect(getSearchableQuestions()).resolves.toBeNull();
 
   clock.advance(5_000);
-  await expect(getQuestionNames()).resolves.toBeNull();
+  await expect(getSearchableQuestions()).resolves.toBeNull();
   expect(fetchMock).toHaveBeenCalledOnce();
 
   clock.advance(11_000);
-  await expect(getQuestionNames()).resolves.toBeNull();
+  await expect(getSearchableQuestions()).resolves.toBeNull();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
-test('serves stale names during the retry backoff', async () => {
+test('serves stale questions during the retry backoff', async () => {
   vi.stubEnv('CHATBOT_URL', 'https://chatbot.invalid');
   const clock = startClock();
   const fetchMock = vi
     .fn<typeof fetch>()
-    .mockResolvedValueOnce(Response.json(['Прво', 'Второ']))
+    .mockResolvedValueOnce(Response.json(questions))
     .mockResolvedValue(Response.json(null, { status: 500 }));
   vi.stubGlobal('fetch', fetchMock);
-  const { getQuestionNames } = await loadApi();
+  const { getSearchableQuestions } = await loadApi();
 
-  await expect(getQuestionNames()).resolves.toEqual(['Прво', 'Второ']);
+  await expect(getSearchableQuestions()).resolves.toEqual(questions);
 
   clock.advance(61_000);
-  await expect(getQuestionNames()).resolves.toEqual(['Прво', 'Второ']);
-  await expect(getQuestionNames()).resolves.toEqual(['Прво', 'Второ']);
+  await expect(getSearchableQuestions()).resolves.toEqual(questions);
+  await expect(getSearchableQuestions()).resolves.toEqual(questions);
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });

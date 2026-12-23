@@ -8,8 +8,9 @@ import {
   getNthLink,
   getNthQuestion,
   getQuestion,
-  getQuestionNames,
+  getSearchableQuestions,
 } from './api.js';
+import { findQuestion } from './questionSearch.js';
 
 const closestName = (names: string[], query: string) => {
   const transformedNames = createTransliterationSearchMap(names);
@@ -32,11 +33,11 @@ export const getClosestQuestion = async (question: number | string) => {
     return getNthQuestion(question - 1);
   }
 
-  const questions = await getQuestionNames();
+  const questions = await getSearchableQuestions();
 
   return questions === null
     ? null
-    : getQuestion(closestName(questions, question));
+    : getQuestion(findQuestion(questions, question));
 };
 
 export const getClosestLink = async (link: number | string) => {
@@ -55,6 +56,8 @@ export const getClosestLink = async (link: number | string) => {
 export const missingEntryOutcome = (
   names: null | string[],
   query: number | string,
+  find: (text: string) => string | undefined = (text) =>
+    closestName(names ?? [], text),
 ) => {
   if (names === null) {
     return 'unavailable';
@@ -63,7 +66,7 @@ export const missingEntryOutcome = (
   const exists =
     typeof query === 'number'
       ? query <= names.length
-      : closestName(names, query) !== undefined;
+      : find(query) !== undefined;
 
   return exists ? 'unavailable' : 'not_found';
 };

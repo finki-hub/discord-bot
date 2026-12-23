@@ -1,21 +1,33 @@
 import { type ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { Question } from '@/modules/faq/schemas/Question.js';
+import type {
+  Question,
+  SearchableQuestion,
+} from '@/modules/faq/schemas/Question.js';
 
+import { resultOf } from '@/common/services/interactionResult.js';
 import { getCommonCommand } from '@/modules/faq/utils/faqCommand.js';
-import { commandResponseFunctions } from '@/translations/commands.js';
+import {
+  commandErrors,
+  commandResponseFunctions,
+} from '@/translations/commands.js';
 
 const mocks = vi.hoisted(() => ({
   getClosestQuestion:
     vi.fn<() => Promise<null | Pick<Question, 'content' | 'links' | 'name'>>>(),
+  getSearchableQuestions: vi.fn<() => Promise<null | SearchableQuestion[]>>(),
 }));
 
-vi.mock('@/modules/faq/utils/search.js', () => ({
+vi.mock('@/modules/faq/utils/search.js', async (importActual) => ({
+  ...(await importActual<object>()),
   getClosestQuestion: mocks.getClosestQuestion,
 }));
+vi.mock('@/modules/faq/utils/api.js', () => ({
+  getSearchableQuestions: mocks.getSearchableQuestions,
+}));
 
-const createInteraction = (userId: null | string = null) => {
+const createInteraction = (userId: null | string = null, text = 'FAQ') => {
   const editReply = vi.fn<(payload: unknown) => Promise<void>>(async () => {});
   const followUp = vi.fn<(payload: unknown) => Promise<void>>(async () => {});
   const interaction = {
@@ -23,7 +35,7 @@ const createInteraction = (userId: null | string = null) => {
     editReply,
     followUp,
     options: {
-      getString: () => 'FAQ',
+      getString: () => text,
       getUser: () => (userId ? { id: userId } : null),
     },
   } as unknown as ChatInputCommandInteraction;
@@ -99,5 +111,43 @@ describe('/faq long answers', () => {
     );
     expect(contents.join('').split(`<@${userId}>`)).toHaveLength(2);
     expect(followUp).toHaveBeenCalled();
+  });
+});
+
+const ask = async (text: string, available: null | SearchableQuestion[]) => {
+  mocks.getClosestQuestion.mockResolvedValue(null);
+  mocks.getSearchableQuestions.mockResolvedValue(available);
+  const { editReply, interaction } = createInteraction(null, text);
+
+  await getCommonCommand('faq').execute(interaction);
+
+  return { outcome: resultOf(interaction).outcome, reply: editReply };
+};
+
+describe('/faq without a match', () => {
+  const questions = [
+    { content: 'Види го распоредот.', name: 'Испитни сесии' },
+    { content: 'Дома.', name: 'Студентски домови' },
+  ];
+
+  test('names the questions that mention it', async () => {
+    const { outcome, reply } = await ask('распоред', questions);
+
+    expect(outcome).toBe('not_found');
+    expect(reply).toHaveBeenCalledExactlyOnceWith(
+      'Прашањето не постои. Можеби барате:\n- Испитни сесии',
+    );
+  });
+
+  test.each([
+    ['nothing is close', 'xyzxyz', questions, 'not_found'],
+    ['it is a number past the end', '9', questions, 'not_found'],
+    ['the questions could not be read', 'распоред', null, 'unavailable'],
+    ['the question did not load', 'испитни сесии', questions, 'unavailable'],
+  ])('names none when %s', async (_, text, available, expected) => {
+    const { outcome, reply } = await ask(text, available);
+
+    expect(outcome).toBe(expected);
+    expect(reply).toHaveBeenCalledExactlyOnceWith(commandErrors.faqNotFound);
   });
 });
