@@ -11,7 +11,7 @@ const PERIODS_LATEST_FIRST = [
 
 const ACADEMIC_YEAR_REGEX = /^(?<year>\d{4})\//u;
 
-const startYear = (name: string) =>
+export const startYear = (name: string) =>
   Number(ACADEMIC_YEAR_REGEX.exec(name)?.groups?.['year'] ?? 0);
 
 const periodRank = (name: string) => {

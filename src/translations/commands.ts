@@ -124,9 +124,6 @@ export const commandErrors = {
 };
 
 export const commandErrorFunctions = {
-  faqNotFound: (nearest: string[]) =>
-    `${commandErrors.faqNotFound} Можеби барате:\n${unorderedList(nearest)}`,
-
   freeQuotaExhausted: (resetsAt?: string) => {
     if (resetsAt === undefined) {
       return commandErrors.freeQuotaExhausted;
@@ -151,4 +148,10 @@ export const commandErrorFunctions = {
   invalidConfiguration: (error: unknown) =>
     // @ts-expect-error error is unknown
     `Дадената конфигурација не е валидна: ${codeBlock('json', error)}`,
+
+  // The nearest entries to what was not found, if any.
+  withNearest: (error: string, nearest: string[]) =>
+    nearest.length === 0
+      ? error
+      : `${error} Можеби барате:\n${unorderedList(nearest)}`,
 };

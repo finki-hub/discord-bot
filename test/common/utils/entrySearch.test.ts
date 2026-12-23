@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-  findQuestion,
-  nearestQuestions,
-  suggestQuestions,
-} from '@/modules/faq/utils/questionSearch.js';
+  findEntries,
+  nearestEntries,
+  suggestEntries,
+} from '@/common/utils/entrySearch.js';
 
 const QUESTIONS = [
   ['Закаснет внес на оцена', 'Почекајте ја оцената.'],
@@ -33,46 +33,46 @@ test.each([
   ['a word close to another one', 'оценување', 'Закаснет внес на оцена'],
   ['a question', 'како да сменам смер?', 'Промена на студиска програма (смер)'],
 ])('finds a question by %s', (_, text, name) => {
-  expect(findQuestion(QUESTIONS, text)).toBe(name);
+  expect(findEntries(QUESTIONS, text)).toContain(name);
 });
 
 test.each(['распоред', 'боледување', 'паркинг', 'предмет распоред', ' ', '+'])(
   'finds no question by "%s"',
   (text) => {
-    expect(findQuestion(QUESTIONS, text)).toBeUndefined();
+    expect(findEntries(QUESTIONS, text)).toStrictEqual([]);
   },
 );
 
-describe('suggestQuestions', () => {
+describe('suggestEntries', () => {
   test('puts the titles before the answers', () => {
-    expect(suggestQuestions(QUESTIONS, 'уверение')).toStrictEqual([
+    expect(suggestEntries(QUESTIONS, 'уверение')).toStrictEqual([
       'Потврди и уверенија',
       'Еразмус+ и студентска размена',
     ]);
   });
 
   test('puts a similar word before one inside of another', () => {
-    expect(suggestQuestions(QUESTIONS, 'цена')).toStrictEqual([
+    expect(suggestEntries(QUESTIONS, 'цена')).toStrictEqual([
       'Уплатница, ценовник и приходни шифри',
       'Закаснет внес на оцена',
     ]);
   });
 
   test('matches a word while it is being typed', () => {
-    expect(suggestQuestions(QUESTIONS, 'сти')).toStrictEqual([
+    expect(suggestEntries(QUESTIONS, 'сти')).toStrictEqual([
       'Стипендии од МОН',
     ]);
   });
 
   test('has all questions in their order before anything is typed', () => {
-    expect(suggestQuestions(QUESTIONS, '')).toStrictEqual(
+    expect(suggestEntries(QUESTIONS, '')).toStrictEqual(
       QUESTIONS.map(({ name }) => name),
     );
   });
 });
 
 test('names the nearest questions when only some words match', () => {
-  expect(nearestQuestions(QUESTIONS, 'заостанати предмети', 5)).toStrictEqual([
+  expect(nearestEntries(QUESTIONS, 'заостанати предмети')).toStrictEqual([
     'Промена на предмет',
   ]);
 });

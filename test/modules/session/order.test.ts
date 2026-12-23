@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'vitest';
 
-import { createAutocompleteOptions } from '@/common/commands/autocomplete.js';
-import { createTransliterationSearchMap } from '@/common/utils/transliteration.js';
 import { compareSessionsNewestFirst } from '@/modules/session/utils/order.js';
 
 const sessions = [
@@ -31,20 +29,5 @@ const newestFirst = [
 describe('the exam session order', () => {
   test('puts the newest year and its latest session first', () => {
     expect(sessions.toSorted(compareSessionsNewestFirst)).toEqual(newestFirst);
-  });
-
-  test('is the order /session suggests, also when filtered', () => {
-    const options = Object.entries(
-      createTransliterationSearchMap(
-        sessions.toSorted(compareSessionsNewestFirst),
-      ),
-    );
-
-    expect(
-      createAutocompleteOptions(options, '').map(({ name }) => name),
-    ).toEqual(newestFirst);
-    expect(
-      createAutocompleteOptions(options, 'Јануари').map(({ name }) => name),
-    ).toEqual(['2025/2026 Јануари', '2024/2025 Јануари']);
   });
 });

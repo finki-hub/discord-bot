@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { normalize } from '@/modules/faq/utils/words.js';
+import { normalize } from '@/common/utils/words.js';
 
 test.each([
   ['Запишување', 'zapishuvanje', 'zapisuvane'],

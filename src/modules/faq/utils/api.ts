@@ -1,14 +1,17 @@
-import { z } from 'zod';
+import type { SearchableEntry } from '@/common/utils/entrySearch.js';
 
 import { logger } from '@/common/logger/index.js';
 import { getChatbotUrl } from '@/configuration/environment.js';
 import { apiErrorFunctions } from '@/translations/api.js';
 
-import { LinkSchema, LinksSchema } from '../schemas/Link.js';
+import {
+  LinkSchema,
+  LinksSchema,
+  SearchableLinksSchema,
+} from '../schemas/Link.js';
 import {
   QuestionSchema,
   QuestionsSchema,
-  type SearchableQuestion,
   SearchableQuestionsSchema,
 } from '../schemas/Question.js';
 
@@ -20,26 +23,26 @@ const REQUEST_FETCH_TIMEOUT = 5_000;
 type Cache<T> = null | { data: T; timestamp: number };
 
 const cacheState: {
-  linkNamesCache: Cache<string[]>;
-  linkNamesFailedAt: number;
-  questionsCache: Cache<SearchableQuestion[]>;
+  linksCache: Cache<SearchableEntry[]>;
+  linksFailedAt: number;
+  questionsCache: Cache<SearchableEntry[]>;
   questionsFailedAt: number;
 } = {
-  linkNamesCache: null,
-  linkNamesFailedAt: 0,
+  linksCache: null,
+  linksFailedAt: 0,
   questionsCache: null,
   questionsFailedAt: 0,
 };
 
-const setQuestionsCache = (data: SearchableQuestion[]) => {
+const setQuestionsCache = (data: SearchableEntry[]) => {
   cacheState.questionsCache = {
     data,
     timestamp: Date.now(),
   };
 };
 
-const setLinkNamesCache = (data: string[]) => {
-  cacheState.linkNamesCache = {
+const setLinksCache = (data: SearchableEntry[]) => {
+  cacheState.linksCache = {
     data,
     timestamp: Date.now(),
   };
@@ -69,7 +72,7 @@ const getCachedData = <T>(cache: Cache<T>): null | T => cache?.data ?? null;
 const isInFailureBackoff = (failedAt: number) =>
   Date.now() - failedAt < FAILED_FETCH_RETRY_MS;
 
-type FailureTimestampKey = 'linkNamesFailedAt' | 'questionsFailedAt';
+type FailureTimestampKey = 'linksFailedAt' | 'questionsFailedAt';
 
 const setFailureTimestamp = (key: FailureTimestampKey, value: number) => {
   cacheState[key] = value;
@@ -198,42 +201,42 @@ export const getLinks = async () => {
   }
 };
 
-export const getLinkNames = async (useCache = true) => {
+export const getSearchableLinks = async (useCache = true) => {
   if (useCache) {
-    const cached = getValidCacheData(cacheState.linkNamesCache);
+    const cached = getValidCacheData(cacheState.linksCache);
     if (cached !== null) return cached;
-    if (isInFailureBackoff(cacheState.linkNamesFailedAt)) {
-      return getCachedData(cacheState.linkNamesCache);
+    if (isInFailureBackoff(cacheState.linksFailedAt)) {
+      return getCachedData(cacheState.linksCache);
     }
   }
 
   const chatbotUrl = getChatbotUrl();
 
   if (chatbotUrl === null) {
-    return getCachedData(cacheState.linkNamesCache);
+    return getCachedData(cacheState.linksCache);
   }
 
   try {
     const result = await fetchWithTimeout(
-      `${chatbotUrl}/links/names`,
+      `${chatbotUrl}/links/list`,
       AUTOCOMPLETE_FETCH_TIMEOUT,
     );
 
     if (!result.ok) {
-      setFailureTimestamp('linkNamesFailedAt', Date.now());
-      return getCachedData(cacheState.linkNamesCache);
+      setFailureTimestamp('linksFailedAt', Date.now());
+      return getCachedData(cacheState.linksCache);
     }
 
-    const data = z.array(z.string()).parse(await result.json());
+    const data = SearchableLinksSchema.parse(await result.json());
 
-    setLinkNamesCache(data);
-    setFailureTimestamp('linkNamesFailedAt', 0);
+    setLinksCache(data);
+    setFailureTimestamp('linksFailedAt', 0);
 
     return data;
   } catch (error) {
     logger.error(apiErrorFunctions.getLinkNamesError(error));
-    setFailureTimestamp('linkNamesFailedAt', Date.now());
-    return getCachedData(cacheState.linkNamesCache);
+    setFailureTimestamp('linksFailedAt', Date.now());
+    return getCachedData(cacheState.linksCache);
   }
 };
 

@@ -6,14 +6,19 @@ import {
 
 import { getMentionComponent } from '@/common/components/mention.js';
 import { recordResult } from '@/common/services/interactionResult.js';
+import { nearestEntries } from '@/common/utils/entrySearch.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getLinkComponent } from '@/modules/faq/components/components.js';
-import { getLinkNames } from '@/modules/faq/utils/api.js';
+import { getSearchableLinks } from '@/modules/faq/utils/api.js';
 import {
   getClosestLink,
   missingEntryOutcome,
 } from '@/modules/faq/utils/search.js';
-import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import {
+  commandDescriptions,
+  commandErrorFunctions,
+  commandErrors,
+} from '@/translations/commands.js';
 
 export const name = 'link';
 
@@ -43,10 +48,17 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   const link = await getClosestLink(query);
 
   if (link === null) {
-    await interaction.editReply(commandErrors.linkNotFound);
-    recordResult(interaction, {
-      outcome: missingEntryOutcome(await getLinkNames(), query),
-    });
+    const links = await getSearchableLinks();
+    const outcome = missingEntryOutcome(links, query);
+    const nearest =
+      outcome === 'not_found' && typeof query === 'string'
+        ? nearestEntries(links ?? [], query)
+        : [];
+
+    await interaction.editReply(
+      commandErrorFunctions.withNearest(commandErrors.linkNotFound, nearest),
+    );
+    recordResult(interaction, { outcome });
 
     return;
   }

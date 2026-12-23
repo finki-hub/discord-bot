@@ -12,8 +12,6 @@ import {
   RoomSchema,
 } from '@/modules/room/schemas/Room.js';
 
-import { clearTransformedRooms } from './cache.js';
-
 const ROOM_FIELDS = [
   'capacity',
   'description',
@@ -62,7 +60,6 @@ const loadRooms = async () => {
     label: 'rooms',
     onLoaded: (data: Room[]) => {
       state.rooms = data;
-      clearTransformedRooms();
     },
     schema: RoomSchema.array(),
   });
@@ -81,10 +78,13 @@ export const startPeriodicReload = () => {
 
 export const getRooms = (): Room[] => state.rooms;
 
+// What the current timetable calls the room.
+export const getClassroom = ({ id }: Room) => state.classrooms.get(id);
+
 // The room's page on the timetables site, when the current timetable has
 // classes in it.
-export const getRoomTimetable = ({ id }: Room) => {
-  const classroom = state.classrooms.get(id);
+export const getRoomTimetable = (room: Room) => {
+  const classroom = getClassroom(room);
 
   return classroom === undefined
     ? undefined

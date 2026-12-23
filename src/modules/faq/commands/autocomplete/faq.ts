@@ -1,8 +1,8 @@
 import { type AutocompleteInteraction } from 'discord.js';
 
 import { toChoices } from '@/common/commands/autocomplete.js';
+import { suggestEntries } from '@/common/utils/entrySearch.js';
 import { getSearchableQuestions } from '@/modules/faq/utils/api.js';
-import { suggestQuestions } from '@/modules/faq/utils/questionSearch.js';
 
 export const name = 'faq';
 
@@ -17,6 +17,6 @@ export const execute = async (interaction: AutocompleteInteraction) => {
   }
 
   await interaction.respond(
-    toChoices(suggestQuestions(questions, focused.value)),
+    toChoices(suggestEntries(questions, focused.value)),
   );
 };
