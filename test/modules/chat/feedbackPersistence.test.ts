@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { logger } from '@/common/logger/index.js';
 import { execute as rate } from '@/modules/chat/commands/button/chatFeedback.js';
-import { execute as forget } from '@/modules/chat/commands/chat/forget.js';
+import { execute as forget } from '@/modules/chat/commands/button/chatForget.js';
 import { FeedbackOptionsSchema } from '@/modules/chat/schemas/Chat.js';
 import {
   forgetFeedbackContexts,
@@ -15,7 +15,11 @@ import { beginChatOperation } from '@/modules/chat/utils/privacy.js';
 import { sendFeedback } from '@/modules/chat/utils/requests.js';
 import { commandErrors, commandResponses } from '@/translations/commands.js';
 
-import { fakeInteraction, requestUrl } from './interactionFixture.js';
+import {
+  fakeButton,
+  fakeInteraction,
+  requestUrl,
+} from './interactionFixture.js';
 
 const RATER = 'new-discord-rater';
 const OWNER = 'answer-author';
@@ -478,7 +482,7 @@ test('forget holds its fence throughout the retry gap and deletes only after fee
   });
   const active = rate(button().interaction, args);
   await started.promise;
-  const forgetCall = fakeInteraction('forget', '', RATER);
+  const forgetCall = fakeButton('chatForget', RATER);
   const deletion = forget(forgetCall.interaction);
   try {
     await vi.waitFor(
@@ -503,5 +507,4 @@ test('forget holds its fence throughout the retry gap and deletes only after fee
     '/chat/feedback',
     `/chat/state/users/${USER_ID}/history`,
   ]);
-  expect(forgetCall.state.ephemeral).toBe(true);
 });

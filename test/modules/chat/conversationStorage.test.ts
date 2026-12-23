@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { logger } from '@/common/logger/index.js';
 import { shouldDeferCommand } from '@/core/commands/interactionHandlerUtils.js';
-import { execute as forget } from '@/modules/chat/commands/chat/forget.js';
+import { execute as forget } from '@/modules/chat/commands/button/chatForget.js';
+import { execute as askToForget } from '@/modules/chat/commands/chat/forget.js';
 import { SendPromptOptionsSchema } from '@/modules/chat/schemas/Chat.js';
 import { ChatApiError } from '@/modules/chat/schemas/Credentials.js';
 import {
@@ -24,9 +25,11 @@ import {
 import {
   commandErrors,
   commandResponseFunctions,
+  commandResponses,
 } from '@/translations/commands.js';
 
 import {
+  fakeButton,
   fakeInteraction,
   jsonResponse,
   requestUrl,
@@ -149,6 +152,23 @@ test('real prompt transport sends the stable ID header and Discord context body'
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
+test('the command only asks, privately, and deletes nothing', async () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch', fetchMock);
+  const { interaction, state } = fakeInteraction('forget', '', DISCORD_ID);
+  await askToForget(interaction);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(state.calls).toHaveLength(1);
+  expect(state.calls[0]).toMatchObject({
+    kind: 'reply',
+    payload: {
+      content: commandResponses.chatHistoryDeleteConfirm,
+      flags: 64,
+    },
+  });
+  expect(JSON.stringify(state.calls[0])).toContain('"custom_id":"chatForget"');
+});
+
 test('forget privately resolves caller identity and clears only their caches', async () => {
   registerConversation(
     ['owned', 'owned-split'],
@@ -166,14 +186,17 @@ test('forget privately resolves caller identity and clears only their caches', a
     answer: 'other',
     userId: 'other-user',
   });
-  const { interaction, state } = fakeInteraction('forget', '', DISCORD_ID);
-  expect(shouldDeferCommand('forget')).toBe(false);
+  const { interaction, state } = fakeButton('chatForget', DISCORD_ID);
+  expect(shouldDeferCommand('chatForget')).toBe(false);
   await forget(interaction);
   expect(state.calls).toEqual([
-    { kind: 'defer', payload: { flags: 64 } },
+    { kind: 'defer', payload: undefined },
     {
       kind: 'edit',
-      payload: commandResponseFunctions.chatHistoryDeleted(3, 1),
+      payload: {
+        components: [],
+        content: commandResponseFunctions.chatHistoryDeleted(3, 1),
+      },
     },
   ]);
   expect(requests.map(({ method, url }) => [method, url.pathname])).toEqual([
@@ -211,13 +234,8 @@ test.each(['http', 'network', 'invalid-response'])(
           : jsonResponse({});
       }),
     );
-    const { interaction, state } = fakeInteraction(
-      'chat',
-      'forget',
-      DISCORD_ID,
-    );
+    const { interaction, state } = fakeButton('chatForget', DISCORD_ID);
     await forget(interaction);
-    expect(state.ephemeral).toBe(true);
     expect(state.calls.at(-1)?.payload).toBe(
       commandErrors.chatHistoryDeleteFailed,
     );
@@ -230,12 +248,12 @@ test('identity failure never requests deletion and keeps the reply private', asy
     Response.json({ detail: 'private' }, { status: 503 }),
   );
   vi.stubGlobal('fetch', fetchMock);
-  const { interaction, state } = fakeInteraction('forget', '', DISCORD_ID);
+  const { interaction, state } = fakeButton('chatForget', DISCORD_ID);
   await forget(interaction);
   expect(fetchMock).toHaveBeenCalledOnce();
-  expect(state.ephemeral).toBe(true);
   expect(state.calls.at(-1)?.payload).toMatchObject({
     content: commandErrors.llmUnavailable,
+    flags: 64,
   });
 });
 
