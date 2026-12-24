@@ -12,13 +12,15 @@ type FootnoteOptions = {
   // Ephemeral messages cannot be re-fetched, so callers editing one pass its
   // current edit path instead.
   readonly edit?: (message: Message, content: string) => Promise<unknown>;
+  // A line of its own, left out when it does not fit.
+  readonly hint?: string;
   readonly notice?: string;
   readonly startedAt: number;
 };
 
 export const appendTimingFootnote = async (
   message: Message | undefined,
-  { edit, notice, startedAt }: FootnoteOptions,
+  { edit, hint, notice, startedAt }: FootnoteOptions,
 ) => {
   if (message === undefined) {
     return false;
@@ -36,19 +38,23 @@ export const appendTimingFootnote = async (
     // their caller supplies an edit path and keeps the cached content current.
     const current = edit === undefined ? await message.fetch() : message;
 
-    if (current.content.length + footnote.length > MAX_MESSAGE_LENGTH) {
+    const content = current.content + footnote;
+    if (content.length > MAX_MESSAGE_LENGTH) {
       return false;
     }
+
+    const hinted = hint === undefined ? content : `${content}\n-# ${hint}`;
+    const finished = hinted.length > MAX_MESSAGE_LENGTH ? content : hinted;
 
     if (edit === undefined) {
       // The edit re-parses the answer's mentions; keep the streamed policy so
       // untrusted answer text cannot ping roles or everyone.
       await current.edit({
         ...allowedMentions(),
-        content: current.content + footnote,
+        content: finished,
       });
     } else {
-      await edit(current, current.content + footnote);
+      await edit(current, finished);
     }
     return true;
   } catch (error) {

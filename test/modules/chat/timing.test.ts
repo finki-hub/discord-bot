@@ -46,6 +46,31 @@ test.each([0, 1])(
   },
 );
 
+test.each([0, 1])(
+  'hint boundary overflow=%s drops only the hint',
+  async (overflow) => {
+    const hint = commandResponses.chatReplyHint;
+    const hintLine = `\n-# ${hint}`;
+    const content = 'a'.repeat(
+      2_000 - footnote.length - hintLine.length + overflow,
+    );
+    const edit = vi.fn<(value: { content: string }) => Promise<void>>(
+      async () => {},
+    );
+    const message = {
+      fetch: async () => ({ content, edit }),
+    } as unknown as Message;
+
+    await expect(
+      appendTimingFootnote(message, { ...options, hint }),
+    ).resolves.toBe(true);
+
+    expect(edit.mock.calls[0]?.[0].content).toBe(
+      content + footnote + (overflow === 0 ? hintLine : ''),
+    );
+  },
+);
+
 test('uses the supplied edit instead of re-fetching ephemeral messages', async () => {
   const edit = vi.fn<(message: Message, content: string) => Promise<void>>(
     async () => {},
