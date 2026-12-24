@@ -1,5 +1,5 @@
 import { type SearchEntry, searchRank, toQuery } from './searchRank.js';
-import { SYNONYMS } from './synonyms.js';
+import { PHRASES, SYNONYMS } from './synonyms.js';
 import { isMistypedWord, isSameWord, normalize, toWords } from './words.js';
 
 // What is searched: by its name first, and then by its content.
@@ -19,7 +19,7 @@ const CONTAINS = 5;
 const FILLERS = new Set(
   toWords(
     normalize(
-      'а во да дали до е за и или има како каде кога кое кои кој ли ми може можам на не од по се си со сум треба што',
+      'а во да дали до е за и или има како каде кога кое кои кој колку ли ми може можам на не од по се си со сум треба што',
     ),
   ),
 );
@@ -27,6 +27,11 @@ const FILLERS = new Set(
 const synonyms = SYNONYMS.map(([typed, used]) => ({
   typed: normalize(typed),
   used: used.map((word) => normalize(word)),
+}));
+
+const phrases = PHRASES.map(([typed, used]) => ({
+  typed: toWords(normalize(typed)).join(' '),
+  used: normalize(used),
 }));
 
 type IndexedEntry = {
@@ -62,28 +67,43 @@ const indexOf = (entries: readonly SearchableEntry[]) => {
   return index;
 };
 
-// Every word of the query, as the ways it can be written.
-const toMeanings = (query: string) => {
-  const words = toWords(query);
-  const telling = words.filter((word) => !FILLERS.has(word));
+// A word with synonyms is one that people mean, not a typo of another one.
+type Meaning = { isKnown: boolean; written: string[] };
 
-  return (telling.length === 0 ? words : telling).map((word) => [
-    word,
-    ...synonyms
-      .filter(({ typed }) => isSameWord(typed, word))
-      .flatMap(({ used }) => used),
-  ]);
+const withPhrases = (words: string[]) => {
+  let text = ` ${words.join(' ')} `;
+
+  for (const { typed, used } of phrases) {
+    text = text.replace(` ${typed} `, () => ` ${used} `);
+  }
+
+  return toWords(text);
 };
 
-const inTitle = (words: string[], meaning: string[]) =>
+// Every word of the query, as the ways it can be written.
+const toMeanings = (query: string): Meaning[] => {
+  const words = withPhrases(toWords(query));
+  const telling = words.filter((word) => !FILLERS.has(word));
+
+  return (telling.length === 0 ? words : telling).map((word) => {
+    const used = synonyms
+      .filter(({ typed }) => isSameWord(typed, word))
+      .flatMap((synonym) => synonym.used);
+
+    return { isKnown: used.length > 0, written: [word, ...used] };
+  });
+};
+
+const inTitle = (words: string[], { isKnown, written }: Meaning) =>
   words.some((word) =>
-    meaning.some(
-      (written) => isSameWord(word, written) || isMistypedWord(word, written),
+    written.some(
+      (other) =>
+        isSameWord(word, other) || (!isKnown && isMistypedWord(word, other)),
     ),
   );
 
-const inContent = (words: string[], meaning: string[]) =>
-  words.some((word) => meaning.some((written) => isSameWord(word, written)));
+const inContent = (words: string[], { written }: Meaning) =>
+  words.some((word) => written.some((other) => isSameWord(word, other)));
 
 type Match = { entry: IndexedEntry; rank: number; titleHits: number };
 
@@ -201,3 +221,14 @@ export const nearestEntries = (
     .filter(({ rank }) => rank !== INSIDE_WORDS)
     .slice(0, MAX_NEAREST)
     .map(({ entry }) => entry.name);
+
+// The entries a text can mean, or the closest ones when it means none, so that
+// the list is empty only when nothing is close.
+export const suggestOrNearest = (
+  entries: readonly SearchableEntry[],
+  text: string,
+) => {
+  const suggested = suggestEntries(entries, text);
+
+  return suggested.length > 0 ? suggested : nearestEntries(entries, text);
+};
