@@ -261,4 +261,9 @@ test('shows the storage notice once to each user who joins a reply chain', async
     )
     .map(({ answerId }) => answerId);
   expect(noticed).toEqual(['owned-answer-1', 'owned-answer-2']);
+  // Whoever replies already knows how to continue.
+  const hinted = edits
+    .filter(({ content }) => content.includes(commandResponses.chatReplyHint))
+    .map(({ answerId }) => answerId);
+  expect(hinted).toEqual(['owned-answer-1']);
 });

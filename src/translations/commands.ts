@@ -43,6 +43,7 @@ export const commandResponses = {
   chatHistoryDeleteConfirm:
     'Ќе се избришат сите твои зачувани разговори со ботот на Discord и оценките на одговорите. Ова не може да се врати.',
   chatHistoryDeleting: 'Разговорите се бришат...',
+  chatReplyHint: 'Имаш уште прашања? Одговори на поракава.',
   chatStorageNotice,
   configurationReloaded: 'Конфигурацијата и податоците се освежени.',
   configurationReloading: 'Се освежуваат конфигурацијата и податоците...',

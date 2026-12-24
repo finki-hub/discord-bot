@@ -174,7 +174,10 @@ const finalizeAnswer = async ({
   );
 
   const noticePending = !(await appendTimingFootnote(lastMessage, {
-    ...(editEphemeralMessage !== undefined && { edit: editEphemeralMessage }),
+    // A private answer cannot be replied to.
+    ...(editEphemeralMessage === undefined
+      ? { hint: commandResponses.chatReplyHint }
+      : { edit: editEphemeralMessage }),
     notice: commandResponses.chatStorageNotice,
     startedAt,
   }));

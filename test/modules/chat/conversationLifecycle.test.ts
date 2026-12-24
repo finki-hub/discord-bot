@@ -193,6 +193,9 @@ describe('conversation session lifecycle', () => {
     expect(mocks.edit.mock.calls[0]?.[0].content).toContain(
       commandResponses.chatStorageNotice,
     );
+    expect(mocks.edit.mock.calls[0]?.[0].content).toContain(
+      commandResponses.chatReplyHint,
+    );
   });
 
   test('edits a single-message private answer through the original response', async () => {
@@ -212,6 +215,9 @@ describe('conversation session lifecycle', () => {
       undefined | { content?: null | string };
     expect(footnotePayload?.content ?? '').toContain(
       commandResponses.chatStorageNotice,
+    );
+    expect(footnotePayload?.content ?? '').not.toContain(
+      commandResponses.chatReplyHint,
     );
     expect(mocks.edit).not.toHaveBeenCalled();
     expect(webhookEdit).not.toHaveBeenCalled();
