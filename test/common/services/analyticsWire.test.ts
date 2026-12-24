@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const revision = '0123456789abcdef0123456789abcdef01234567';
 const sentinel = 'PRIVATE_ERROR_SENTINEL';
+const outsidePathPattern = /(?:^(?:\/|\.\.|[a-z]:)|:\/)/iu;
 const clients: PostHog[] = [];
 const bodies: string[] = [];
 const optionsUsed: PostHogOptions[] = [];
@@ -73,8 +74,11 @@ afterEach(async () => {
 
 const assertWire = (
   category: string,
-  distinctId = 'discord-bot',
-  phase?: string,
+  {
+    distinctId = 'discord-bot',
+    phase,
+    type = 'Error',
+  }: { distinctId?: string; phase?: string; type?: string } = {},
 ) => {
   expect(blockedFetch).not.toHaveBeenCalled();
   expect(optionsUsed).toHaveLength(1);
@@ -113,7 +117,11 @@ const assertWire = (
   expect(events[0]?.properties['$exception_fingerprint']).toBe(
     `${phase ?? 'none'}:${command}:${category}`,
   );
-  expect(events[0]?.properties['$exception_list']).toStrictEqual([
+  const exceptions = events[0]?.properties['$exception_list'] as Array<{
+    stacktrace: { frames: Array<Record<string, unknown>> };
+  }>;
+  const frames = exceptions[0]?.stacktrace.frames ?? [];
+  expect(exceptions).toStrictEqual([
     {
       mechanism: {
         exception_id: 0,
@@ -121,11 +129,24 @@ const assertWire = (
         synthetic: false,
         type: 'generic',
       },
-      stacktrace: { frames: [], type: 'raw' },
-      type: 'Error',
+      stacktrace: { frames, type: 'raw' },
+      type,
       value: category,
     },
   ]);
+  expect(frames.length > 0).toBe(category !== 'unknown');
+  for (const frame of frames) {
+    // No source lines, and no path that names a host or a user.
+    expect([
+      'colno',
+      'filename',
+      'function',
+      'in_app',
+      'lineno',
+      'platform',
+    ]).toEqual(expect.arrayContaining(Object.keys(frame)));
+    expect(String(frame['filename'])).not.toMatch(outsidePathPattern);
+  }
   const wire = JSON.stringify([
     bodies,
     Object.values(logs).map((log) => log.mock.calls),
@@ -133,13 +154,9 @@ const assertWire = (
   for (const forbidden of [
     sentinel,
     'spoofed',
-    'filename',
-    'lineno',
-    'colno',
     'context_line',
     'pre_context',
     'post_context',
-    'privateFunction',
     'discord-user',
   ]) {
     expect(wire).not.toContain(forbidden);
@@ -153,7 +170,7 @@ test.each([
   ['range_error', RangeError],
   ['unknown', undefined],
 ] as const)(
-  'real SDK serializes %s without private error data or frames',
+  'real SDK serializes %s without private error data',
   async (category, Constructor) => {
     const analytics = await import('@/common/services/analytics.js');
     const uncaughtListeners = process.listeners('uncaughtException');
@@ -171,8 +188,12 @@ test.each([
         : new Constructor(sentinel, { cause: new Error(sentinel) });
     if (error instanceof Error) {
       Object.assign(error, {
-        name: sentinel,
-        stack: `Error: ${sentinel}\n    at privateFunction (/private/${sentinel}.js:42:7)`,
+        name: `${sentinel} name`,
+        stack: [
+          `Error: ${sentinel}`,
+          `    at handle (/home/${sentinel}/dist/index.js:42:7)`,
+          `    at send (/home/${sentinel}/node_modules/discord.js/src/a.js:1:2)`,
+        ].join('\n'),
         headers: { authorization: sentinel },
         body: { private: sentinel },
         url: `https://private.example/${sentinel}`,
@@ -186,14 +207,32 @@ test.each([
     };
     analytics.captureException(error, 'discord-user', props);
     await analytics.shutdownAnalytics();
-    const properties = assertWire(
-      category,
-      createHash('sha256').update('test-saltdiscord-user').digest('hex'),
-    );
+    const properties = assertWire(category, {
+      distinctId: createHash('sha256')
+        .update('test-saltdiscord-user')
+        .digest('hex'),
+    });
     expect(properties).toMatchObject({
       command: 'unknown',
       surface: 'unknown',
     });
+    expect(properties?.['$exception_list']).toMatchObject([
+      {
+        stacktrace: {
+          frames:
+            Constructor === undefined
+              ? []
+              : [
+                  {
+                    filename: 'node_modules/discord.js/src/a.js',
+                    function: 'send',
+                    lineno: 1,
+                  },
+                  { filename: 'index.js', function: 'handle', lineno: 42 },
+                ],
+        },
+      },
+    ]);
   },
 );
 
@@ -251,13 +290,13 @@ test.each(['uncaughtException', 'unhandledRejection'] as const)(
       new TypeError(sentinel, { cause: new Error(sentinel) }),
     );
     expect(exit).toHaveBeenCalledExactlyOnceWith(1);
-    assertWire(
-      'type_error',
-      'discord-bot',
-      event === 'uncaughtException'
-        ? 'uncaught_exception'
-        : 'unhandled_rejection',
-    );
+    assertWire('type_error', {
+      phase:
+        event === 'uncaughtException'
+          ? 'uncaught_exception'
+          : 'unhandled_rejection',
+      type: 'TypeError',
+    });
   },
 );
 
