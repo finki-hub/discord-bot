@@ -9,7 +9,7 @@ import {
 } from '@/modules/chat/commands/context/promptPrivate.js';
 
 test('exposes an ephemeral message context command', () => {
-  expect(privateName).toBe('Prompt Privately');
+  expect(privateName).toBe('Одговори ми приватно');
   expect(ephemeral).toBe(true);
   expect(privateData.toJSON()).toMatchObject({
     name: privateName,
@@ -18,6 +18,6 @@ test('exposes an ephemeral message context command', () => {
 });
 
 test('keeps the existing prompt context command public', () => {
-  expect(publicPrompt.name).toBe('Prompt');
+  expect(publicPrompt.name).toBe('Одговори со ФИНКИ Хаб');
   expect('ephemeral' in publicPrompt).toBe(false);
 });

@@ -4,11 +4,13 @@ import {
   type MessageContextMenuCommandInteraction,
 } from 'discord.js';
 
+import { contextCommandNames } from '@/translations/commands.js';
+
 import { executePromptContext } from './prompt.js';
 
-export const name = 'Prompt Privately';
+export const name = contextCommandNames.promptPrivate;
 
-// A separate command keeps the existing public `Prompt` behavior unchanged.
+// A separate command keeps the public command's behavior unchanged.
 // The context-menu handler defers with this before the command executes.
 export const ephemeral = true;
 

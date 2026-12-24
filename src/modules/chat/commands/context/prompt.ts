@@ -12,9 +12,9 @@ import { interactionDiscordContext } from '@/modules/chat/utils/discordContext.j
 import { resolveInteractionChatUser } from '@/modules/chat/utils/interaction.js';
 import { getValidatedInferenceModel } from '@/modules/chat/utils/requests.js';
 import { handlePromptWithStreaming } from '@/modules/chat/utils/streaming.js';
-import { commandErrors } from '@/translations/commands.js';
+import { commandErrors, contextCommandNames } from '@/translations/commands.js';
 
-export const name = 'Prompt';
+export const name = contextCommandNames.prompt;
 
 export const data = new ContextMenuCommandBuilder()
   .setName(name)
