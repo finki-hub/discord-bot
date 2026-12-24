@@ -4,28 +4,20 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { userOption } from '@/common/commands/chat.js';
 import { getMentionComponent } from '@/common/components/mention.js';
 import { recordResult } from '@/common/services/interactionResult.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getCalendarComponent } from '@/modules/calendar/components/components.js';
 import { getCalendar } from '@/modules/calendar/utils/data.js';
-import {
-  commandDescriptions,
-  commandErrors,
-  optionDescriptions,
-} from '@/translations/commands.js';
+import { commandDescriptions, commandErrors } from '@/translations/commands.js';
 
 export const name = 'calendar';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
-  .addUserOption((option) =>
-    option
-      .setName('user')
-      .setDescription(optionDescriptions.user)
-      .setRequired(false),
-  );
+  .addUserOption(userOption);
 
 export const execute = async (interaction: ChatInputCommandInteraction) => {
   const user = interaction.options.getUser('user');

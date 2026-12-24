@@ -4,6 +4,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { userOption } from '@/common/commands/chat.js';
 import { getMentionComponent } from '@/common/components/mention.js';
 import {
   cardDetailsOutcome,
@@ -31,7 +32,6 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
-  optionDescriptions,
 } from '@/translations/commands.js';
 
 export const name = 'course';
@@ -46,12 +46,7 @@ export const data = new SlashCommandBuilder()
       .setRequired(true)
       .setAutocomplete(true),
   )
-  .addUserOption((option) =>
-    option
-      .setName('user')
-      .setDescription(optionDescriptions.user)
-      .setRequired(false),
-  );
+  .addUserOption(userOption);
 
 export const execute = async (interaction: ChatInputCommandInteraction) => {
   const courseName = interaction.options.getString('course');
