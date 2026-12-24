@@ -5,6 +5,7 @@ import {
 import { describe, expect, test } from 'vitest';
 
 import { execute } from '@/modules/chat/commands/context/prompt.js';
+import { commandErrors } from '@/translations/commands.js';
 
 describe('context prompt privacy', () => {
   test('settles a public deferral before rejecting an empty prompt privately', async () => {
@@ -36,6 +37,9 @@ describe('context prompt privacy', () => {
     await expect(execute(interaction)).resolves.toBeUndefined();
 
     expect(calls.map(({ kind }) => kind)).toEqual(['delete', 'followUp']);
-    expect(calls[1]?.payload).toMatchObject({ flags: MessageFlags.Ephemeral });
+    expect(calls[1]?.payload).toMatchObject({
+      content: commandErrors.messageWithoutText,
+      flags: MessageFlags.Ephemeral,
+    });
   });
 });

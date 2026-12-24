@@ -29,7 +29,7 @@ export const executePromptContext = async (
   if (prompt.length === 0) {
     await safeEphemeralReplyToInteraction(
       interaction,
-      commandErrors.unknownChatError,
+      commandErrors.messageWithoutText,
     );
     return;
   }

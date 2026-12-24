@@ -4,6 +4,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
+import { userOption } from '@/common/commands/chat.js';
 import { getMentionComponent } from '@/common/components/mention.js';
 import {
   missingOutcome,
@@ -32,9 +33,7 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
         .setRequired(true)
         .setAutocomplete(true),
     )
-    .addUserOption((option) =>
-      option.setName('user').setDescription('Корисник').setRequired(false),
-    ),
+    .addUserOption(userOption),
 
   execute: async (interaction: ChatInputCommandInteraction) => {
     const room = interaction.options.getString('room', true);

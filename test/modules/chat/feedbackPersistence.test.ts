@@ -166,16 +166,17 @@ test('registers the rater first and sends only references, never cached text or 
   ).not.toHaveProperty('answer_text');
 });
 
-test('only the asker can rate an answer', async () => {
+test('somebody else can rate an answer, as themselves', async () => {
   mockApi([200]);
   const driver = button();
   await rate(driver.interaction, ['like', RESPONSE_ID, OWNER]);
-  expect(requests).toEqual([]);
-  expect(driver.deferUpdate).not.toHaveBeenCalled();
-  expect(driver.state.calls[0]?.payload).toEqual({
-    content: commandErrors.buttonNoPermission,
-    flags: 64,
-  });
+  expect(requests.map(({ path }) => path)).toEqual([
+    '/chat/state/users',
+    '/chat/feedback',
+  ]);
+  expect(requests[1]?.body).toMatchObject({ user_id: RATER });
+  // The buttons keep the asker's rating.
+  expect(driver.state.calls.map(({ kind }) => kind)).not.toContain('edit');
 });
 
 test('retries pending persistence 404 then succeeds without registering twice', async () => {

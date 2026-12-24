@@ -48,7 +48,7 @@ export const permissions = {
 
 export const data = new SlashCommandBuilder()
   .setName(name)
-  .setDescription('Конгифурација')
+  .setDescription('Конфигурација')
   .addSubcommand((subcommand) =>
     subcommand
       .setName('get')

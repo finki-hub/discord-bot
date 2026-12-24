@@ -5,14 +5,14 @@ import { commandErrors } from '@/translations/commands.js';
 
 export const name = 'chatFeedbackReason';
 
-// Opens the reason form for an answer the asker just disliked.
+// Opens the reason form for an answer somebody just disliked.
 export const execute = async (
   interaction: ButtonInteraction,
   args: string[],
 ) => {
-  const [responseId, askerId] = args;
+  const [responseId, raterId] = args;
 
-  if (responseId === undefined || askerId === undefined) {
+  if (responseId === undefined || raterId === undefined) {
     await interaction.reply({
       content: commandErrors.commandError,
       flags: MessageFlags.Ephemeral,
@@ -20,7 +20,7 @@ export const execute = async (
     return;
   }
 
-  if (interaction.user.id !== askerId) {
+  if (interaction.user.id !== raterId) {
     await interaction.reply({
       content: commandErrors.buttonNoPermission,
       flags: MessageFlags.Ephemeral,
