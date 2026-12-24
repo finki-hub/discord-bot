@@ -234,6 +234,19 @@ type Continuation = {
   surface: 'follow_up' | 'reply' | 'thread';
 };
 
+// Keeps the conversation from being deleted while it is continued, or null when
+// it is being deleted already.
+export const holdConversation = (
+  { conversationId, key }: Continuation['conversation'],
+  userId: string,
+) =>
+  beginChatOperations([
+    ...getConversationUsers(key),
+    userId,
+    conversationPrivacyKey(conversationId),
+  ]);
+
+// The caller holds the conversation until this is done.
 export const continueConversation = async ({
   author,
   conversation: { conversationId, history, inChatThread, key },
@@ -241,12 +254,6 @@ export const continueConversation = async ({
   prompt,
   surface,
 }: Continuation) => {
-  const finish = beginChatOperations([
-    ...getConversationUsers(key),
-    author.id,
-    conversationPrivacyKey(conversationId),
-  ]);
-  if (finish === null) return;
   rememberConversationParticipant(key, author.id);
 
   trackCommandInvoked(author.id, {
@@ -366,8 +373,6 @@ export const continueConversation = async ({
       authorId: author.id,
       surface,
     });
-  } finally {
-    finish();
   }
 };
 
@@ -390,11 +395,18 @@ export const handleChatMessage = async (message: Message) => {
     return;
   }
 
-  await continueConversation({
-    author: message.author,
-    conversation,
-    message,
-    prompt,
-    surface: conversation.inChatThread ? 'thread' : 'reply',
-  });
+  const finish = holdConversation(conversation, message.author.id);
+  if (finish === null) return;
+
+  try {
+    await continueConversation({
+      author: message.author,
+      conversation,
+      message,
+      prompt,
+      surface: conversation.inChatThread ? 'thread' : 'reply',
+    });
+  } finally {
+    finish();
+  }
 };

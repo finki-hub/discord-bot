@@ -18,6 +18,7 @@ import {
   buildFollowUpRows,
   FOLLOW_UP_BUTTON_ID,
 } from '@/modules/chat/utils/followUp.js';
+import { forgetChatUser } from '@/modules/chat/utils/privacy.js';
 import { continueConversation } from '@/modules/chat/utils/reply.js';
 import { commandErrors, commandResponses } from '@/translations/commands.js';
 
@@ -64,6 +65,7 @@ const press = async (userId: string, messageId = 'answer') => {
     component: { label: QUESTION },
     deferUpdate: async () => {},
     editReply,
+    fetchReply: async () => ({ components: [feedback, ...followUps] }),
     message: {
       channel: { isThread: () => false },
       channelId: 'channel',
@@ -168,4 +170,43 @@ test('says when the conversation is no longer known', async () => {
     commandResponses.chatConversationLost,
   );
   expect(continueConversation).not.toHaveBeenCalled();
+});
+
+test('leaves the questions in place when the pressed one cannot be posted', async () => {
+  const editReply = vi.fn<(options: unknown) => Promise<void>>(async () => {});
+  const interaction = {
+    component: { label: QUESTION },
+    deferUpdate: async () => {},
+    editReply,
+    message: {
+      channel: { isThread: () => false },
+      channelId: 'channel',
+      id: 'answer',
+      reply: async () => {
+        throw new Error('Missing Permissions');
+      },
+    },
+    user: { id: '42' },
+  } as unknown as ButtonInteraction;
+
+  await expect(execute(interaction, ['0', '42'])).rejects.toThrow(
+    'Missing Permissions',
+  );
+  expect(editReply).not.toHaveBeenCalled();
+});
+
+test('asks nothing while the chats of the asker are being deleted', async () => {
+  const deletion = Promise.withResolvers<undefined>();
+  const deleting = forgetChatUser(
+    '42',
+    () => {},
+    () => deletion.promise,
+  );
+
+  const { post, refused } = await press('42');
+
+  expect(post).not.toHaveBeenCalled();
+  expect(refused.mock.calls[0]?.[0].content).toBe(commandErrors.llmUnavailable);
+  deletion.resolve(undefined);
+  await deleting;
 });

@@ -110,10 +110,12 @@ const recordFeedback = async (
   }
 
   try {
+    // Follow-up questions may have appeared or been used since the press.
+    const answer = await interaction.fetchReply();
     await interaction.editReply({
       components: [
         buildFeedbackRow(responseId, askerId, action),
-        ...followUpRows(interaction.message),
+        ...followUpRows(answer),
       ],
     });
   } catch (error) {

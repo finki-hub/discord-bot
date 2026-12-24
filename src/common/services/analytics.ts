@@ -324,7 +324,12 @@ const EXCEPTION_COMMANDS = new Set([
   'chat query command',
   'Prompt context command',
 ]);
-const EXCEPTION_SURFACES = new Set(['interaction', 'reply', 'thread']);
+const EXCEPTION_SURFACES = new Set([
+  'follow_up',
+  'interaction',
+  'reply',
+  'thread',
+]);
 const EXCEPTION_PHASES = new Set([
   'background_task',
   'event_handler',
