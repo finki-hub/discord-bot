@@ -1,6 +1,10 @@
+import { contextCommandNames } from './commands.js';
+
 export const componentMessages = {
-  allCommands:
+  allCommands: [
     'Ова се сите достапни команди за вас. Командите може да ги повикате во овој сервер, или во приватна порака.',
+    `За одговор на нечија порака, притиснете со десен клик на неа (на телефон, задржете ја) и изберете **Apps** → **${contextCommandNames.prompt}**, или **${contextCommandNames.promptPrivate}** ако сакате само вие да го видите одговорот.`,
+  ].join('\n\n'),
 };
 
 export const componentMessageFunctions = {

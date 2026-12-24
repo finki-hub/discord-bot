@@ -24,6 +24,12 @@ export const commandDescriptions = {
   tickets: 'Испрати порака за креирање тикети',
 };
 
+// The entries of a message's right-click menu, under Apps.
+export const contextCommandNames = {
+  prompt: 'Одговори со ФИНКИ Хаб',
+  promptPrivate: 'Одговори ми приватно',
+};
+
 export const optionDescriptions = {
   user: 'Корисник кој ќе биде спомнат во одговорот',
 };

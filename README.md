@@ -5,7 +5,8 @@ Discord bot for the [`FINKI Hub`](https://discord.gg/finki-studenti-810997107376
 ## Features
 
 - Slash commands for courses, rooms, office locations, staff, exam sessions, the academic calendar, FAQ entries, links, help, and Anto quotes
-- LLM/chat-bot integration for `/ask`, `/prompt`, `/forget`, context-menu prompts, and FAQ/link lookup
+- LLM/chat-bot integration for `/ask`, `/prompt`, `/forget`, and FAQ/link lookup
+- Answers to anyone's message from its right-click menu, under Apps: "Одговори со ФИНКИ Хаб" replies publicly, "Одговори ми приватно" only to you
 - Reply and thread-based chat continuation for LLM conversations
 - Per-guild configuration stored in `config/bot.json`, editable with `/config` commands
 - Crossposting for configured announcement channels
