@@ -1,9 +1,8 @@
 /* eslint-disable camelcase -- SSE payload fields mirror the backend wire contract. */
 
-import type { z } from 'zod';
-
 import { createParser } from 'eventsource-parser';
 import { setTimeout as delay } from 'node:timers/promises';
+import { z } from 'zod';
 
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 
@@ -488,6 +487,55 @@ export const sendFeedback = async (
     if (generation !== undefined) return 'unavailable';
     logger.error(`Failed sending feedback (${errorCategory(error)})`);
     return 'failed';
+  }
+};
+
+// The API refuses longer texts.
+const MAX_FOLLOW_UP_QUESTION_LENGTH = 2_000;
+const MAX_FOLLOW_UP_ANSWER_LENGTH = 8_000;
+const FollowUpsSchema = z.object({ suggestions: z.array(z.string().min(1)) });
+
+export type FollowUpOptions = {
+  answer: string;
+  conversationId: string;
+  inferenceModel: string | undefined;
+  question: string;
+  userId: string;
+};
+
+// Questions the student may ask next. An optional extra: any failure gives none.
+export const fetchFollowUps = async ({
+  answer,
+  conversationId,
+  inferenceModel,
+  question,
+  userId,
+}: FollowUpOptions): Promise<string[]> => {
+  const chatbotUrl = getChatbotUrl();
+  if (chatbotUrl === null || getApiKey() === null) {
+    return [];
+  }
+
+  try {
+    const result = await fetchWithTimeout(`${chatbotUrl}/chat/suggestions`, {
+      body: JSON.stringify({
+        answer: answer.slice(0, MAX_FOLLOW_UP_ANSWER_LENGTH),
+        provider_model: inferenceModel,
+        question: question.slice(0, MAX_FOLLOW_UP_QUESTION_LENGTH),
+        user_id: userId,
+      }),
+      headers: { ...authHeaders(), 'X-Conversation-Id': conversationId },
+      method: 'POST',
+    });
+    if (!result.ok) {
+      await result.body?.cancel();
+      logger.warn(`Failed getting follow-ups: HTTP ${result.status}`);
+      return [];
+    }
+    return FollowUpsSchema.parse(await result.json()).suggestions;
+  } catch (error) {
+    logger.warn(`Failed getting follow-ups (${errorCategory(error)})`);
+    return [];
   }
 };
 

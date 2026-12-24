@@ -65,6 +65,9 @@ export const commandResponseFunctions = {
     `Избришани се твоите зачувани разговори (${conversations}) и оценки на одговори (${feedback}).`,
 
   commandFor: (userId: string) => italic(`за ${userMention(userId)}`),
+
+  followUpAsked: (userId: string, question: string) =>
+    `${userMention(userId)} прашува:\n> ${question}`,
 };
 
 export const commandErrors = {
@@ -96,6 +99,8 @@ export const commandErrors = {
     'Овој одговор не е зачуван, па не може да се оцени. Можеш да ги оценуваш новите одговори.',
   feedbackUnavailable:
     'Овој одговор сè уште не е зачуван или повеќе не е достапен за оценување. Обиди се повторно подоцна.',
+  followUpNotYours:
+    'Овие копчиња се за тој што го поставил прашањето. Ако сакаш да прашаш и ти, одговори на пораката.',
   freeQuotaExhausted:
     'Го искористивте вашиот дневен бесплатен лимит. Обидете се повторно по ресетирањето или користете ја веб-апликацијата со сопствен API клуч.',
   freeTierUnavailable:

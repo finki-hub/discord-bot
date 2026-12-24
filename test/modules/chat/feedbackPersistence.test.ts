@@ -48,6 +48,7 @@ const button = () => {
   const driver = fakeInteraction('chatFeedback', '', RATER);
   const deferUpdate = vi.fn<() => Promise<void>>(async () => {});
   Object.assign(driver.interaction, {
+    fetchReply: async () => ({ components: [] }),
     message: { id: 'answer-message' },
     channelId: 'answer-channel',
     deferUpdate,

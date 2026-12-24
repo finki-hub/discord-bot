@@ -1,4 +1,4 @@
-import { type Message } from 'discord.js';
+import { type Message, type User } from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
 import {
@@ -35,6 +35,7 @@ import {
   isChatAnswer,
   rememberFeedbackContext,
 } from './feedback.js';
+import { attachFollowUps } from './followUp.js';
 import { resolveChatUser } from './identity.js';
 import { beginChatOperations, conversationPrivacyKey } from './privacy.js';
 import {
@@ -143,7 +144,7 @@ const showReplyCards = async (
 const handleConversationError = async (
   message: Message,
   error: unknown,
-  surface: string,
+  { authorId, surface }: { authorId: string; surface: string },
 ) => {
   if (!Error.isError(error)) {
     throw error;
@@ -161,7 +162,7 @@ const handleConversationError = async (
       },
     );
 
-    captureException(error, message.author.id, {
+    captureException(error, authorId, {
       command: COMMAND_LABEL,
       surface,
     });
@@ -183,11 +184,13 @@ const handleConversationError = async (
 };
 
 // The conversation a message continues: its chat thread, or the answer it replies to.
-const resolveConversation = (message: Message) => {
+export const resolveConversation = (
+  { channel, channelId }: Pick<Message, 'channel' | 'channelId'>,
+  answerId: string | undefined,
+) => {
   const inChatThread =
-    message.channel.isThread() &&
-    getConversationHistory(message.channelId) !== undefined;
-  const key = inChatThread ? message.channelId : message.reference?.messageId;
+    channel.isThread() && getConversationHistory(channelId) !== undefined;
+  const key = inChatThread ? channelId : answerId;
   if (key === undefined) {
     return null;
   }
@@ -221,34 +224,39 @@ const explainLostConversation = async (message: Message) => {
   }
 };
 
-export const handleChatMessage = async (message: Message) => {
-  if (message.author.bot) {
-    return;
-  }
+type Continuation = {
+  // Who asks: the bot itself posts the question of a pressed button.
+  author: User;
+  conversation: NonNullable<ReturnType<typeof resolveConversation>>;
+  // The answer replies to this message.
+  message: Message;
+  prompt: string;
+  surface: 'follow_up' | 'reply' | 'thread';
+};
 
-  const conversation = resolveConversation(message);
-  if (conversation === null) {
-    await explainLostConversation(message);
-    return;
-  }
-
-  const { conversationId, history, inChatThread, key } = conversation;
-
-  const prompt = message.content.trim();
-  if (prompt.length === 0) {
-    return;
-  }
-
-  const surface = inChatThread ? 'thread' : 'reply';
-  const finish = beginChatOperations([
+// Keeps the conversation from being deleted while it is continued, or null when
+// it is being deleted already.
+export const holdConversation = (
+  { conversationId, key }: Continuation['conversation'],
+  userId: string,
+) =>
+  beginChatOperations([
     ...getConversationUsers(key),
-    message.author.id,
+    userId,
     conversationPrivacyKey(conversationId),
   ]);
-  if (finish === null) return;
-  rememberConversationParticipant(key, message.author.id);
 
-  trackCommandInvoked(message.author.id, {
+// The caller holds the conversation until this is done.
+export const continueConversation = async ({
+  author,
+  conversation: { conversationId, history, inChatThread, key },
+  message,
+  prompt,
+  surface,
+}: Continuation) => {
+  rememberConversationParticipant(key, author.id);
+
+  trackCommandInvoked(author.id, {
     channel: message.channel,
     command: COMMAND_LABEL,
     guildId: message.guild?.id ?? null,
@@ -260,10 +268,10 @@ export const handleChatMessage = async (message: Message) => {
       message.guild === null
         ? DEFAULT_CONFIGURATION.models
         : await getConfigProperty('models', message.guild.id);
-    const chatUser = await resolveChatUser(message.author);
+    const chatUser = await resolveChatUser(author);
     const persistence = getPersistenceConversation(key, {
       id: chatUser.id,
-      userId: message.author.id,
+      userId: author.id,
     });
     const inferenceModel = await getValidatedInferenceModel(
       chatUser.id,
@@ -296,7 +304,7 @@ export const handleChatMessage = async (message: Message) => {
     const messages = await safeStreamReplyToMessage(message, async (emit) => {
       capture.responseId = await sendPrompt(
         options,
-        { conversationId: persistence.id, discordUserId: message.author.id },
+        { conversationId: persistence.id, discordUserId: author.id },
         async (event) => {
           const localizedEvent = localizeStreamEvent(event);
           const publicEvent =
@@ -340,7 +348,7 @@ export const handleChatMessage = async (message: Message) => {
       });
 
       await finalizeChatAnswer({
-        askerId: message.author.id,
+        askerId: author.id,
         channel: message.channel,
         conversationId,
         guildId: message.guild?.id ?? null,
@@ -349,14 +357,55 @@ export const handleChatMessage = async (message: Message) => {
         responseId: capture.responseId,
         state,
         surface,
-        userIds: [
-          ...(persistence.session.participants ?? []),
-          message.author.id,
-        ],
+        userIds: [...(persistence.session.participants ?? []), author.id],
+      });
+
+      void attachFollowUps(lastAnswer, author.id, {
+        answer: state.answer,
+        conversationId: persistence.id,
+        inferenceModel,
+        question: prompt,
+        userId: chatUser.id,
       });
     }
   } catch (error) {
-    await handleConversationError(message, error, surface);
+    await handleConversationError(message, error, {
+      authorId: author.id,
+      surface,
+    });
+  }
+};
+
+export const handleChatMessage = async (message: Message) => {
+  if (message.author.bot) {
+    return;
+  }
+
+  const conversation = resolveConversation(
+    message,
+    message.reference?.messageId,
+  );
+  if (conversation === null) {
+    await explainLostConversation(message);
+    return;
+  }
+
+  const prompt = message.content.trim();
+  if (prompt.length === 0) {
+    return;
+  }
+
+  const finish = holdConversation(conversation, message.author.id);
+  if (finish === null) return;
+
+  try {
+    await continueConversation({
+      author: message.author,
+      conversation,
+      message,
+      prompt,
+      surface: conversation.inChatThread ? 'thread' : 'reply',
+    });
   } finally {
     finish();
   }
