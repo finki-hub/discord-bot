@@ -52,6 +52,7 @@ export const labels = {
   now: 'Во тек',
   onlineLink: 'Онлајн линк',
   open: 'Отвори',
+  openOnSite: 'Отвори на сајтот',
   paidWhen: 'Се плаќа',
   passableUntil: 'може да се полага до',
   payee: 'Примач',
@@ -79,6 +80,7 @@ export const labels = {
   undergraduateStudies: 'Додипломски студии',
   unknown: '?',
   until: 'до',
+  whatToEnrol: 'Што можам да запишам?',
   wholeCalendar: 'Цел календар',
 };
 

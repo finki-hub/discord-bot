@@ -242,6 +242,31 @@ describe('the course card', () => {
     expect(text).not.toContain(labels.noStaffData);
   });
 
+  test("links a bachelor's course's page and the simulator on the courses site", () => {
+    const text = textOf(
+      courseOf({ '2018-code': 'F18L3W055', '2023-code': 'F23L3W055' }),
+    );
+
+    expect(text).toContain('https://courses.finki-hub.com/?course=F23L3W055"');
+    expect(text).toContain('https://courses.finki-hub.com/?page=simulator');
+  });
+
+  test("links a master's course by its name, without the simulator", () => {
+    const text = textOf(courseOf({ cycle: 'second' }));
+
+    expect(text).toContain(
+      'https://courses.finki-hub.com/?cycle=master&course=Data%20Science',
+    );
+    expect(text).not.toContain(labels.whatToEnrol);
+  });
+
+  test.each([
+    ['a doctoral course', { cycle: 'third' }],
+    ['a link over 512 characters', { cycle: 'second', name: 'Ж'.repeat(90) }],
+  ])('leaves the site out for %s', (_, extra) => {
+    expect(textOf(courseOf(extra))).not.toContain('courses.finki-hub.com');
+  });
+
   test('stays within the 40 components Discord allows', () => {
     const accredited = Object.fromEntries(
       ['2018', '2023'].flatMap((year) => [

@@ -6,6 +6,7 @@ import {
 
 import { CARD_COLOR } from '@/common/components/card.js';
 import { logger } from '@/common/logger/index.js';
+import { getCourseSiteUrl } from '@/common/utils/coursesSite.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 import { courseChannelText } from '@/modules/course/utils/details.js';
@@ -146,10 +147,6 @@ const personCard = (
 const semesterSeason = (semester: number) =>
   semester % 2 === 0 ? 'летен' : 'зимски';
 
-// The course on courses.finki-hub.com, which opens it from its code or name.
-const courseListingUrl = (course: Course): string =>
-  `https://courses.finki-hub.com/?course=${encodeURIComponent(course.code ?? course.name)}`;
-
 const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
   const title =
     course.abbreviation === undefined
@@ -157,7 +154,7 @@ const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
       : `${course.name} (${course.abbreviation})`;
   const embed = card()
     .setTitle(clip(title, 256))
-    .setURL(courseListingUrl(course));
+    .setURL(getCourseSiteUrl(course.code ?? course.name));
   const inline = (name: string, value: string | undefined) => {
     addInline(embed, name, value);
   };
