@@ -151,3 +151,22 @@ test('drops unsafe function names and source lines', () => {
     platform: undefined,
   });
 });
+
+test('drops the stack when a cleared message leaves its old header', () => {
+  const stack = 'Error: old\n    at secret (/app/a.js:1:1)';
+
+  expect(redactedFrames(withStack(stack, ''))).toStrictEqual([]);
+  expect(
+    redactedFrames(withStack('Error\n    at load (/app/a.js:1:2)', '')),
+  ).toStrictEqual(['    at load (/app/a.js:1:2)']);
+});
+
+test('removes a query string before the SDK resolves the path', () => {
+  expect(
+    redactedFrames(
+      withStack(
+        'Error: private\n    at A.#b (/app/a.js?tag=x/../secret.js:1:2)',
+      ),
+    ),
+  ).toStrictEqual(['    at A.#b (/app/a.js:1:2)']);
+});

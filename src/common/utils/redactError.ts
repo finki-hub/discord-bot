@@ -2,15 +2,29 @@ import type { EventMessage } from 'posthog-node';
 
 // A class name, with the numeric code of a `DiscordAPIError[50001]`.
 const errorNamePattern = /^[$A-Z_a-z][\w$]{0,63}(?:\[\d{1,8}\])?$/u;
+// The part of a stack header before the message, as in `TypeError: ` or Node's
+// `TypeError [ERR_CODE]: `.
+const headerPattern = /^[^\s:]+(?: \[\w+\])?: $/u;
+const emptyHeaderPattern = /^[^\s:]+(?: \[\w+\])?$/u;
 const functionPattern = /^[\w$.<>[\] #]{1,128}$/u;
 // A V8 frame: `at fn (file:line:col)`, `at file:line:col`, or a frame without a
 // position such as `at Array.map (<anonymous>)` or
 // `at async Promise.all (index 0)`.
 const callFramePattern =
   /^\s+at .+ \((?:.+:\d+:\d+|<anonymous>|native|index \d+)\)$/u;
+const positionPattern = /:\d+:\d+\)?$/u;
 const locationFramePattern = /^\s+at .+:\d+:\d+$/u;
 const isStackFrame = (line: string): boolean =>
   callFramePattern.test(line) || locationFramePattern.test(line);
+
+const withoutQuery = (line: string): string => {
+  const query = line.indexOf('?');
+  const position = positionPattern.exec(line)?.[0];
+
+  return query === -1 || position === undefined
+    ? line
+    : line.slice(0, query) + position;
+};
 
 // The stack frame lines below the `Name: message` header, or none unless the
 // header matches the current message and every other line is a V8 frame, so
@@ -23,16 +37,24 @@ const stackFrames = ({ message, stack }: Error): string[] => {
   const lines = stack.split('\n');
   const headerLength = message.split('\n').length;
   const header = lines.slice(0, headerLength).join('\n');
-  if (message !== '' && !header.endsWith(`: ${message}`)) {
+  // V8 keeps the header it wrote first, also if the message changes later.
+  const className = header.slice(0, header.length - message.length);
+  if (
+    !header.endsWith(message) ||
+    !(message === '' ? emptyHeaderPattern : headerPattern).test(className)
+  ) {
     return [];
   }
 
   const frames = lines.slice(headerLength);
 
   // The SDK strips `file://`, which would make the host of a network path look
-  // like a relative directory, so such a path is made absolute first.
+  // like a relative directory, so such a path is made absolute first. It also
+  // resolves `..`, so a query string goes before it could become a path.
   return frames.every((line) => isStackFrame(line))
-    ? frames.map((line) => line.replaceAll(/file:\/\/(?=[^/])/giu, 'file:////'))
+    ? frames.map((line) =>
+        withoutQuery(line).replaceAll(/file:\/\/(?=[^/])/giu, 'file:////'),
+      )
     : [];
 };
 
@@ -84,7 +106,7 @@ const safeFilename = (value: string): string | undefined => {
 
   const [location = ''] = value.split(queryPattern);
   const path = location.replaceAll('\\', '/');
-  const start = path.lastIndexOf(nodeModules);
+  const start = `/${path}`.lastIndexOf(`/${nodeModules}`);
 
   return [
     start === -1 ? path : path.slice(start),
