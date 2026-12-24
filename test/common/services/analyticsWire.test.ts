@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const revision = '0123456789abcdef0123456789abcdef01234567';
 const sentinel = 'PRIVATE_ERROR_SENTINEL';
-const outsidePathPattern = /^(?:\/|\.\.|[a-z]:)/iu;
+const outsidePathPattern = /(?:^(?:\/|\.\.|[a-z]:)|:\/)/iu;
 const clients: PostHog[] = [];
 const bodies: string[] = [];
 const optionsUsed: PostHogOptions[] = [];
