@@ -7,6 +7,7 @@ import { PostHog } from 'posthog-node';
 import type { InteractionOutcome } from '@/common/services/interactionResult.js';
 
 import { logger } from '@/common/logger/index.js';
+import { redactError, redactFrames } from '@/common/utils/redactError.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 import {
   getPostHogHost,
@@ -39,15 +40,6 @@ const state: { client: null | PostHog; shutdown: null | Promise<void> } = {
   shutdown: null,
 };
 
-const sanitizeExceptionForCapture = (category: string): Error => {
-  const safeError = new Error(category);
-  // A nonempty header with zero frames prevents SDK capture-site stack synthesis
-  // and source-context enrichment. Deleting the stack is not sufficient.
-  // eslint-disable-next-line unicorn/no-error-property-assignment -- Deliberately replace every frame with a fixed categorical header.
-  safeError.stack = `Error: ${category}`;
-  return safeError;
-};
-
 export const initAnalytics = () => {
   const key = getPostHogKey();
 
@@ -66,6 +58,7 @@ export const initAnalytics = () => {
   }
 
   state.client = new PostHog(key, {
+    beforeSend: redactFrames,
     disableGeoip: true,
     enableExceptionAutocapture: false,
     host: getPostHogHost(),
@@ -357,7 +350,7 @@ export const captureException = (
     const distinctId =
       userId === null ? FALLBACK_DISTINCT_ID : hashUserId(userId);
     const category = errorCategory(error);
-    const capturedError = sanitizeExceptionForCapture(category);
+    const capturedError = redactError(error, category);
     const command =
       props.command === undefined
         ? undefined

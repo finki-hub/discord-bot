@@ -23,6 +23,9 @@ const discordUserHash = createHash('sha256')
   .update('test-saltdiscord-user')
   .digest('hex');
 
+const errorStackPattern = /^Error: error\n {4}at /u;
+const providerErrorStackPattern = /^ProviderError: error\n {4}at /u;
+
 type CaptureExceptionMock = (
   error: Error,
   options: CaptureExceptionOptions,
@@ -81,8 +84,9 @@ describe('analytics exception capture', () => {
     expect(capturedError).toBeInstanceOf(Error);
     expect(capturedError).toMatchObject({
       message: 'error',
-      name: 'Error',
+      name: 'ProviderError',
     });
+    expect(capturedError?.stack).toMatch(providerErrorStackPattern);
     expect(capturedError?.stack).not.toContain('provider-secret');
     expect(options).toEqual({
       distinctId: discordUserHash,
@@ -203,7 +207,7 @@ describe('analytics exception capture', () => {
       expect.objectContaining({
         message: 'error',
         name: 'Error',
-        stack: 'Error: error',
+        stack: expect.stringMatching(errorStackPattern) as unknown,
       }),
       {
         distinctId: 'discord-bot',
