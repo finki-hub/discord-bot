@@ -1,4 +1,6 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
   ButtonStyle,
   type ContainerBuilder,
   heading,
@@ -13,7 +15,12 @@ import {
   sectionDivider,
 } from '@/common/components/card.js';
 import {
+  COURSE_SIMULATOR_URL,
+  getCourseSiteUrl,
+} from '@/common/utils/coursesSite.js';
+import {
   componentTextLength,
+  isButtonUrl,
   MAX_CARD_TEXT_LENGTH,
 } from '@/common/utils/limits.js';
 import { labels } from '@/translations/labels.js';
@@ -359,6 +366,51 @@ const addEnrolment = (containerBuilder: ContainerBuilder, course: Course) => {
     );
 };
 
+// The site finds a course by its code in one of these, or else by its name.
+const SITE_CODES = ['2023-code', '2018-code', '2013-code'] as const;
+
+const courseSiteUrl = (course: Course) => {
+  const code = SITE_CODES.map((key) => course[key]).find(
+    (value) => typeof value === 'string' && value.length > 0,
+  );
+
+  return getCourseSiteUrl(typeof code === 'string' ? code : course.name, {
+    master: course['cycle'] === 'second',
+  });
+};
+
+// The course on the courses site, and the site's enrolment simulator for a
+// bachelor's course. The site has no doctoral courses.
+const addSiteLinks = (containerBuilder: ContainerBuilder, course: Course) => {
+  if (course['cycle'] === 'third') {
+    return;
+  }
+
+  const links = [
+    { label: labels.openOnSite, url: courseSiteUrl(course) },
+    ...(isGraduateCourse(course)
+      ? []
+      : [{ label: labels.whatToEnrol, url: COURSE_SIMULATOR_URL }]),
+  ].filter(({ url }) => isButtonUrl(url));
+
+  if (links.length === 0) {
+    return;
+  }
+
+  containerBuilder
+    .addSeparatorComponents(sectionDivider())
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        links.map(({ label, url }) =>
+          new ButtonBuilder()
+            .setLabel(label)
+            .setURL(url)
+            .setStyle(ButtonStyle.Link),
+        ),
+      ),
+    );
+};
+
 const buildCourseCard = (
   course: Course,
   extras: CourseExtras,
@@ -438,6 +490,7 @@ const buildCourseCard = (
   );
 
   addEnrolment(containerBuilder, course);
+  addSiteLinks(containerBuilder, course);
 
   return containerBuilder;
 };
