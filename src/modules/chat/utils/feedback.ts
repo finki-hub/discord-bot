@@ -124,11 +124,11 @@ export const isChatAnswer = ({ components }: Message): boolean =>
       ),
   );
 
-// Offered with the private thanks for a dislike; only the asker can open it.
-export const buildFeedbackReasonRow = (responseId: string, askerId: string) =>
+// Offered with the private thanks for a dislike; only its rater can open it.
+export const buildFeedbackReasonRow = (responseId: string, raterId: string) =>
   new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(`${FEEDBACK_REASON_ID}:${responseId}:${askerId}`)
+      .setCustomId(`${FEEDBACK_REASON_ID}:${responseId}:${raterId}`)
       .setLabel(feedbackReasonComponents.button)
       .setStyle(ButtonStyle.Secondary),
   );

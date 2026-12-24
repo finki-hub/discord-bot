@@ -16,6 +16,7 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  optionDescriptions,
 } from '@/translations/commands.js';
 
 import { getRoomComponent } from '../components/components.js';
@@ -33,7 +34,10 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
         .setAutocomplete(true),
     )
     .addUserOption((option) =>
-      option.setName('user').setDescription('Корисник').setRequired(false),
+      option
+        .setName('user')
+        .setDescription(optionDescriptions.user)
+        .setRequired(false),
     ),
 
   execute: async (interaction: ChatInputCommandInteraction) => {

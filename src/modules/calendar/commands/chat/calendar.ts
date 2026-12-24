@@ -9,7 +9,11 @@ import { recordResult } from '@/common/services/interactionResult.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getCalendarComponent } from '@/modules/calendar/components/components.js';
 import { getCalendar } from '@/modules/calendar/utils/data.js';
-import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import {
+  commandDescriptions,
+  commandErrors,
+  optionDescriptions,
+} from '@/translations/commands.js';
 
 export const name = 'calendar';
 
@@ -17,7 +21,10 @@ export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
   .addUserOption((option) =>
-    option.setName('user').setDescription('Корисник').setRequired(false),
+    option
+      .setName('user')
+      .setDescription(optionDescriptions.user)
+      .setRequired(false),
   );
 
 export const execute = async (interaction: ChatInputCommandInteraction) => {

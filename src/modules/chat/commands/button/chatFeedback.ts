@@ -38,15 +38,6 @@ const recordFeedback = async (
     return;
   }
 
-  if (interaction.user.id !== askerId) {
-    await interaction.reply({
-      content: commandErrors.buttonNoPermission,
-      flags: MessageFlags.Ephemeral,
-    });
-
-    return;
-  }
-
   if (!(await isFeedbackEnabled(interaction.guild?.id ?? null))) {
     await interaction.reply({
       content: commandErrors.feedbackDisabled,
@@ -56,7 +47,7 @@ const recordFeedback = async (
     return;
   }
 
-  // deferUpdate (not deferReply) so the later editReply edits the source answer
+  // deferUpdate (not deferReply) so a later editReply edits the source answer
   // message — recolouring its buttons — rather than posting a new ephemeral reply.
   await interaction.deferUpdate();
 
@@ -105,12 +96,17 @@ const recordFeedback = async (
   await interaction.followUp({
     ...(action === 'dislike'
       ? {
-          components: [buildFeedbackReasonRow(responseId, askerId)],
+          components: [buildFeedbackReasonRow(responseId, interaction.user.id)],
           content: commandResponses.feedbackRecordedAskReason,
         }
       : { content: commandResponses.feedbackRecorded }),
     flags: MessageFlags.Ephemeral,
   });
+
+  // Everybody can rate an answer, but its buttons show the asker's rating.
+  if (interaction.user.id !== askerId) {
+    return;
+  }
 
   try {
     await interaction.editReply({

@@ -55,14 +55,14 @@ describe('feedback reason form', () => {
     expect(comment?.component.required).toBe(false);
   });
 
-  test('opens only for the person who asked', async () => {
-    const asker = fakeInteraction('42');
+  test('opens only for the person who disliked the answer', async () => {
+    const rater = fakeInteraction('42');
     const other = fakeInteraction('7');
 
-    await execute(asker as unknown as ButtonInteraction, ['r1', '42']);
+    await execute(rater as unknown as ButtonInteraction, ['r1', '42']);
     await execute(other as unknown as ButtonInteraction, ['r1', '42']);
 
-    expect(asker.showModal).toHaveBeenCalledOnce();
+    expect(rater.showModal).toHaveBeenCalledOnce();
     expect(other.showModal).not.toHaveBeenCalled();
     expect(other.reply).toHaveBeenCalledWith(
       expect.objectContaining({ content: commandErrors.buttonNoPermission }),

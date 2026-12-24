@@ -31,6 +31,7 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  optionDescriptions,
 } from '@/translations/commands.js';
 
 export const name = 'course';
@@ -46,7 +47,10 @@ export const data = new SlashCommandBuilder()
       .setAutocomplete(true),
   )
   .addUserOption((option) =>
-    option.setName('user').setDescription('Корисник').setRequired(false),
+    option
+      .setName('user')
+      .setDescription(optionDescriptions.user)
+      .setRequired(false),
   );
 
 export const execute = async (interaction: ChatInputCommandInteraction) => {

@@ -32,7 +32,7 @@ export const getCommonCommand = (
     .addStringOption((option) =>
       option
         .setName('prompt')
-        .setDescription('Промпт за LLM агентот')
+        .setDescription('Прашање')
         .setRequired(true)
         .setMaxLength(MAX_TURN_LENGTH),
     );
