@@ -32,6 +32,7 @@ import {
 } from './constants.js';
 import { registerConversation } from './conversation.js';
 import { attachFeedbackButtons, rememberFeedbackContext } from './feedback.js';
+import { attachFollowUps } from './followUp.js';
 import { recordChatFailure } from './outcome.js';
 import { beginChatOperations, conversationPrivacyKey } from './privacy.js';
 import {
@@ -206,6 +207,17 @@ const finalizeAnswer = async ({
       guildId: interaction.guild?.id ?? null,
       message: lastMessage,
       responseId,
+    });
+  }
+
+  // A private answer cannot be continued.
+  if (!ephemeral) {
+    void attachFollowUps(lastMessage, interaction.user.id, {
+      answer: state.answer,
+      conversationId,
+      inferenceModel: options.inference_model,
+      question: options.messages.at(-1)?.content ?? '',
+      userId: options.user_id,
     });
   }
 

@@ -9,6 +9,7 @@ import {
   getFeedbackContext,
   isFeedbackEnabled,
 } from '@/modules/chat/utils/feedback.js';
+import { followUpRows } from '@/modules/chat/utils/followUp.js';
 import { resolveChatUser } from '@/modules/chat/utils/identity.js';
 import {
   beginChatOperations,
@@ -110,7 +111,10 @@ const recordFeedback = async (
 
   try {
     await interaction.editReply({
-      components: [buildFeedbackRow(responseId, askerId, action)],
+      components: [
+        buildFeedbackRow(responseId, askerId, action),
+        ...followUpRows(interaction.message),
+      ],
     });
   } catch (error) {
     logger.warn(`Failed updating feedback buttons\n${String(error)}`, {

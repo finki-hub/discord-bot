@@ -25,7 +25,7 @@ const rate = async (userId: string, action: string) => {
       editReply,
       followUp,
       guild: null,
-      message: { id: '2' },
+      message: { components: [], id: '2' },
       user: { id: userId },
     } as unknown as ButtonInteraction,
     [action, RESPONSE, '42'],
