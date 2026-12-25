@@ -259,10 +259,10 @@ const shownVariants = ({
     : { hidden: 0, shown: [...meant, ...others] };
 };
 
-const paymentCard = (payment: PaymentCard): EmbedBuilder => {
-  const embed = card()
-    .setTitle(clip(payment.title, 256))
-    .setURL(payment.orderUrl);
+// What a fee costs: one price for all of it, and the lines that explain it.
+const paymentPrice = (
+  payment: PaymentCard,
+): { amount: string | undefined; notes: string[] } => {
   const variants = payment.variants ?? [];
   // One price for the whole fee; variants that differ each show their own.
   const samePrice = variants.every(
@@ -277,8 +277,7 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
       ? undefined
       : denars(payment.amount));
   const { hidden, shown } = shownVariants(payment);
-  const description = [
-    amount === undefined ? undefined : `**${amount}**`,
+  const notes = [
     payment.amountNote,
     ...shown.map((variant) =>
       samePrice || variant.amount === undefined
@@ -288,6 +287,19 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
     extra === undefined ? undefined : `+ ${extra}`,
     hidden === 0 ? undefined : `${labels.morePaymentChoices}: ${hidden}`,
   ].filter((line) => line !== undefined);
+
+  return { amount, notes };
+};
+
+const paymentCard = (payment: PaymentCard): EmbedBuilder => {
+  const embed = card()
+    .setTitle(clip(payment.title, 256))
+    .setURL(payment.orderUrl);
+  const { amount, notes } = paymentPrice(payment);
+  const description = [
+    ...(amount === undefined ? [] : [`**${amount}**`]),
+    ...notes,
+  ];
 
   // The order link comes after the clipped lines, so it is never cut.
   embed.setDescription(
@@ -305,6 +317,36 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
 
   return embed;
 };
+
+// "**[ИКСА](…)**: 750 ден. · само во зимски семестар"
+const paymentEntry = (payment: PaymentCard): string => {
+  const { amount, notes } = paymentPrice(payment);
+  const link = `**[${clip(payment.title, 80)}](${payment.orderUrl})**`;
+  const first = [
+    amount === undefined ? link : `${link}: ${amount}`,
+    payment.when,
+  ]
+    .filter((part) => part !== undefined)
+    .join(' · ');
+
+  return notes.length === 0
+    ? first
+    : `${first}\n${clip(notes.join('\n'), 400)}`;
+};
+
+// More fees than this, as the costs of a semester, share one card. The accounts
+// and codes are then left to the order pages.
+const MAX_PAYMENT_CARDS = 2;
+
+const paymentCards = (payments: readonly PaymentCard[]): EmbedBuilder[] =>
+  payments.length > MAX_PAYMENT_CARDS
+    ? [
+        card()
+          .setTitle(labels.payments)
+          .setDescription(payments.map(paymentEntry).join('\n\n'))
+          .setFooter({ text: labels.fillPaymentOrderHint }),
+      ]
+    : payments.map(paymentCard);
 
 // "12:00–15:00 · in 5 days"; Discord keeps the countdown current.
 const examTime = ({ date, ends, starts }: Exam): string | undefined => {
@@ -436,7 +478,7 @@ export const answerCards = (
     ...selectPeople(checked, context).map((person) =>
       personCard(person, facts),
     ),
-    ...selectPayments(checked, context.answer).map(paymentCard),
+    ...paymentCards(selectPayments(checked, context.answer)),
     ...(exams.length > 0 ? [examsCard(exams)] : []),
     ...selectExamSessions(checked, context.answer).flatMap((session) =>
       examSessionCard(session, facts),
