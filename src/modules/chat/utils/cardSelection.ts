@@ -117,6 +117,20 @@ const PaymentSchema = z.object({
   account: TEXT,
   amount: AMOUNT,
   amountNote: TEXT,
+  // Participation per credit, by kind of study; the page takes &credits= too.
+  creditPrices: entries(
+    z.object({
+      label: z.string().trim().min(1),
+      price: z.number().positive(),
+      url: z
+        .string()
+        .regex(
+          /^https:\/\/payments\.finki-hub\.com\/[\da-z-]+\/\?choice=[\da-z-]+$/u,
+        ),
+    }),
+  )
+    .optional()
+    .catch(undefined),
   perItem: TEXT,
   programme: PAYMENT_CODE.optional().catch(undefined),
   purposeCode: TEXT,
@@ -831,6 +845,84 @@ const withShownVariants = (
   };
 };
 
+// "30 кредити", and every number of "30 или 36 кредити" and "21–35 ЕКТС".
+const CREDITS =
+  /(?<![\d.,])(?<counts>\d{1,3}(?:[\s*]*(?:[,/и–-]|или|до)[\s*]*\d{1,3})*)[\s*]*(?:ектс|ects|кредит)/giu;
+const MASTERS = /магист|едногодишн|двогодишн/u;
+
+const creditWord = (count: number): string =>
+  count % 10 === 1 && count % 100 !== 11 ? 'кредит' : 'кредити';
+
+// The kind of study and credits whose participation the answer works out, as a
+// variant that opens the order on both. Only when the answer covers one kind of
+// study and gives one such price: a wrong fee filled in is worse than none.
+const creditVariant = (
+  { creditPrices = [] }: z.infer<typeof PaymentSchema>,
+  answer: string,
+): NonNullable<PaymentCard['variants']>[number] | undefined => {
+  const content = nameText(answer);
+
+  if (MASTERS.test(content)) {
+    return undefined;
+  }
+
+  const [kind, ...otherKinds] = creditPrices.filter(
+    ({ label }) =>
+      wordStartIndex(content, nameText(label).slice(0, STEM_LENGTH)) !== -1,
+  );
+  const credits = [
+    ...new Set(
+      answer
+        .matchAll(CREDITS)
+        .flatMap(({ groups }) => groups?.['counts']?.match(/\d+/gu) ?? [])
+        .map(Number),
+    ),
+  ];
+  // One credit only states the price per credit.
+  // The products of every kind, so that a sum for another one is not taken.
+  const [match, ...otherMatches] = creditPrices.flatMap(
+    ({ label, price, url }) =>
+      credits
+        .map((count) => ({ amount: Math.ceil(count * price), count }))
+        .filter(
+          ({ amount, count }) => count > 1 && writesAmount(answer, amount),
+        )
+        .map(({ amount, count }) => ({ amount, count, label, url })),
+  );
+
+  return match !== undefined &&
+    otherMatches.length === 0 &&
+    otherKinds.length === 0 &&
+    match.label === kind?.label
+    ? {
+        amount: match.amount,
+        label: `${match.label}, ${String(match.count)} ${creditWord(match.count)}`,
+        url: `${match.url}&credits=${String(match.count)}`,
+      }
+    : undefined;
+};
+
+const paymentCardOf = (
+  { amountNote, ...payment }: z.infer<typeof PaymentSchema> & { payee: string },
+  answer: string,
+): PaymentCard => {
+  const credit = creditVariant(payment, answer);
+
+  if (credit === undefined) {
+    return withShownVariants(
+      { ...payment, amountNote, ...namedVariants(payment, answer) },
+      answer,
+    );
+  }
+
+  return {
+    ...payment,
+    named: [credit.label],
+    orderUrl: credit.url ?? payment.url,
+    variants: [credit],
+  };
+};
+
 // The fees the answer names, by their title or one of their variants, as on
 // the web chat.
 export const selectPayments = (
@@ -855,14 +947,7 @@ export const selectPayments = (
       if (index !== -1 && !found.has(payment.url)) {
         found.set(payment.url, {
           index,
-          item: withShownVariants(
-            {
-              ...payment,
-              ...namedVariants(payment, answer),
-              payee: widget.payee,
-            },
-            answer,
-          ),
+          item: paymentCardOf({ ...payment, payee: widget.payee }, answer),
         });
       }
     }
