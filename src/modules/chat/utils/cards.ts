@@ -244,14 +244,19 @@ export const denars = (amount: number): string => {
 const shownVariants = ({
   named,
   variants = [],
-}: PaymentCard): NonNullable<PaymentCard['variants']> => {
+}: PaymentCard): {
+  hidden: number;
+  shown: NonNullable<PaymentCard['variants']>;
+} => {
   // The order page also has a choice for typing an own amount.
   const priced = variants.filter(({ amount }) => amount !== undefined);
   const all = priced.length > 0 ? priced : variants;
   const meant = all.filter(({ label }) => named.includes(label));
   const others = all.filter(({ label }) => !named.includes(label));
 
-  return meant.length > 0 && others.length > 1 ? meant : [...meant, ...others];
+  return meant.length > 0 && others.length > 1
+    ? { hidden: others.length, shown: meant }
+    : { hidden: 0, shown: [...meant, ...others] };
 };
 
 const paymentCard = (payment: PaymentCard): EmbedBuilder => {
@@ -271,15 +276,17 @@ const paymentCard = (payment: PaymentCard): EmbedBuilder => {
     (!samePrice || payment.amount === undefined
       ? undefined
       : denars(payment.amount));
+  const { hidden, shown } = shownVariants(payment);
   const description = [
     amount === undefined ? undefined : `**${amount}**`,
     payment.amountNote,
-    ...shownVariants(payment).map((variant) =>
+    ...shown.map((variant) =>
       samePrice || variant.amount === undefined
         ? variant.label
         : `${variant.label}: ${denars(variant.amount)}`,
     ),
     extra === undefined ? undefined : `+ ${extra}`,
+    hidden === 0 ? undefined : `${labels.morePaymentChoices}: ${hidden}`,
   ].filter((line) => line !== undefined);
 
   // The order link comes after the clipped lines, so it is never cut.

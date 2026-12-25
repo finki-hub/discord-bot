@@ -397,6 +397,39 @@ describe('payment cards', () => {
     ).toBe(indexPage);
   });
 
+  test('never chooses a variant that any mention of the fee names', () => {
+    const page = 'https://payments.finki-hub.com/study-freeze/';
+    const freeze = payment({
+      amount: 2_000,
+      title: 'Мирување на студиите',
+      url: page,
+      variants: [
+        { amount: 2_000, label: 'Мирување', url: `${page}?choice=freeze` },
+        {
+          amount: 2_000,
+          label: 'Продолжување по мирување',
+          url: `${page}?choice=resume`,
+        },
+      ],
+    });
+
+    expect(
+      embedsOf(
+        [freeze],
+        'При враќање на студиите по мирување се плаќа такса.',
+      )[0]?.url,
+    ).toBe(page);
+  });
+
+  test('takes only a number of denars for a price', () => {
+    const [card] = embedsOf(
+      [index],
+      'Дупликат индекс се бара во рок од 300 дена.',
+    );
+
+    expect(card?.url).toBe(`${indexPage}?choice=duplicate`);
+  });
+
   test('leaves the variants nobody asked about to the order page', () => {
     const [card] = embedsOf(
       [
@@ -415,6 +448,7 @@ describe('payment cards', () => {
     );
 
     expect(card?.description).toContain('Испишување: 3.000 ден.');
+    expect(card?.description).toContain('Други можности на уплатницата: 2');
     expect(card?.description).not.toContain('Комисиско');
     expect(card?.description).not.toContain('Внесете сами');
   });

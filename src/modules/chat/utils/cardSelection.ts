@@ -692,18 +692,22 @@ const paymentNameIndex = (answer: string, name: string): number => {
     : Math.min(...indexes);
 };
 
-// Whether the answer writes the amount, as "2.000" or "2000".
+// A number of denars, as "2.000 ден." or "**2000** денари".
+const PRICE = /(?<![\d.])\d+(?:\.\d{3})*(?=(?:,00)?[\s*]*ден(?:\.|ар))/gu;
+
+// Whether the answer writes the amount as a price.
 const writesAmount = (answer: string, amount: number | undefined): boolean =>
   amount !== undefined &&
-  (answer.match(/\d+(?:\.\d{3})*/gu) ?? []).some(
+  (answer.match(PRICE) ?? []).some(
     (number) => Number(number.replaceAll('.', '')) === amount,
   );
 
 // The variants the answer means, by name or by price, and the page to open. It
 // opens on a variant only when no other one can be meant: a wrong fee filled in
-// is worse than one left to choose.
+// is worse than one left to choose. Any mention of the fee "Мирување на
+// студиите" also names its variant "Мирување".
 const namedVariants = (
-  { url, variants = [] }: z.infer<typeof PaymentSchema>,
+  { title, url, variants = [] }: z.infer<typeof PaymentSchema>,
   answer: string,
 ): Pick<PaymentCard, 'named' | 'orderUrl'> => {
   const named = variants.filter(
@@ -714,7 +718,8 @@ const namedVariants = (
   const clear =
     only !== undefined &&
     others.length === 0 &&
-    paymentNameIndex(answer, only.label) !== -1;
+    paymentNameIndex(answer, only.label) !== -1 &&
+    paymentNameIndex(title, only.label) === -1;
 
   return {
     named: named.map(({ label }) => label),

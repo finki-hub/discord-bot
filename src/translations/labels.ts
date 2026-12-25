@@ -41,6 +41,7 @@ export const labels = {
   links: 'Линкови',
   mandatoryFor: 'Задолжителен на',
   midtermSchedule: 'Распоред за колоквиумска недела.',
+  morePaymentChoices: 'Други можности на уплатницата',
   mrbs: 'MRBS',
   name: 'Име',
   next: 'Следно',
