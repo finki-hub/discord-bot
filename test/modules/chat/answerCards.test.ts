@@ -458,6 +458,15 @@ describe('payment cards', () => {
       '',
     ],
     ['Партиципацијата во државна квота е 205 денари по кредит.', ''],
+    ['Во државна квота партиципацијата е 205 денари за 1 кредит.', ''],
+    [
+      'За 30 или 36 кредити во државна квота партиципацијата е 6.150 или 7.380 денари.',
+      '',
+    ],
+    [
+      'За 30 ECTS во државна квота партиципацијата е 6.150 денари.',
+      '?choice=state&credits=30',
+    ],
   ])('opens participation on the quota and credits: %s', (answer, query) => {
     const [shown] = embedsOf(
       [{ items: [quotas], payee: payments.payee, type: 'payments' }],

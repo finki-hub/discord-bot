@@ -845,8 +845,13 @@ const withShownVariants = (
   };
 };
 
-const CREDITS = /(?<![\d.,])(?<count>\d{1,3})[\s*]*(?:ектс|кредит)/giu;
+// "30 кредити", and every number of "30 или 36 кредити" and "21–35 ЕКТС".
+const CREDITS =
+  /(?<![\d.,])(?<counts>\d{1,3}(?:[\s*]*(?:[,/и–-]|или|до)[\s*]*\d{1,3})*)[\s*]*(?:ектс|ects|кредит)/giu;
 const MASTERS = /магист|едногодишн|двогодишн/u;
+
+const creditWord = (count: number): string =>
+  count % 10 === 1 && count % 100 !== 11 ? 'кредит' : 'кредити';
 
 // The kind of study and credits whose participation the answer works out, as a
 // variant that opens the order on both. Only when the answer covers one kind of
@@ -867,16 +872,20 @@ const creditVariant = (
   );
   const credits = [
     ...new Set(
-      answer.matchAll(CREDITS).map(({ groups }) => Number(groups?.['count'])),
+      answer
+        .matchAll(CREDITS)
+        .flatMap(({ groups }) => groups?.['counts']?.match(/\d+/gu) ?? [])
+        .map(Number),
     ),
   ];
+  // One credit only states the price per credit.
   // The products of every kind, so that a sum for another one is not taken.
   const [match, ...otherMatches] = creditPrices.flatMap(
     ({ label, price, url }) =>
       credits
         .map((count) => ({ amount: Math.ceil(count * price), count }))
         .filter(
-          ({ amount, count }) => count > 0 && writesAmount(answer, amount),
+          ({ amount, count }) => count > 1 && writesAmount(answer, amount),
         )
         .map(({ amount, count }) => ({ amount, count, label, url })),
   );
@@ -887,7 +896,7 @@ const creditVariant = (
     match.label === kind?.label
     ? {
         amount: match.amount,
-        label: `${match.label}, ${String(match.count)} кредити`,
+        label: `${match.label}, ${String(match.count)} ${creditWord(match.count)}`,
         url: `${match.url}&credits=${String(match.count)}`,
       }
     : undefined;
