@@ -710,13 +710,16 @@ const writesAmount = (answer: string, amount: number | undefined): boolean =>
 
 // A sentence or a line; the dot in "2.000" ends neither.
 const SENTENCE = /(?:[^\n!.;?]|[!.;?](?!\s))+/gu;
-const MONEY = /\d{3}|денар|плат|плаќ|чин[аи]|цен[аи]|такс|трошо/iu;
+// Not "оцена", "причина" or "платформа".
+const MONEY =
+  /(?<!\p{Letter})(?:денар|(?:на|у)?пла[тќ](?!ф)|чин[аи]|цен[аи]|такс|трошо)/iu;
+const NUMBER_CELL = /\|[\s*]*\d/u;
 
 // Where the answer names the fee: all its words in one sentence, or anywhere
 // when its price is there too. Words spread over an answer mean nothing alone:
 // "диплома" and "други документи" are not "Документи по дипломирање". A fee of
 // one word and a set price, as "Индекс", is an everyday word unless its sentence
-// is about money.
+// is about money or the next one gives its price.
 const feeIndex = (
   answer: string,
   name: string,
@@ -724,10 +727,19 @@ const feeIndex = (
 ): number => {
   const oneWord = amount !== undefined && !NAME_BREAK.test(name);
 
-  for (const sentence of answer.matchAll(SENTENCE)) {
-    const index = paymentNameIndex(sentence[0], name);
+  const sentences = answer.matchAll(SENTENCE).toArray();
 
-    if (index !== -1 && (!oneWord || MONEY.test(sentence[0]))) {
+  for (const [position, sentence] of sentences.entries()) {
+    const index = paymentNameIndex(sentence[0], name);
+    const next = sentences[position + 1]?.[0] ?? '';
+
+    if (
+      index !== -1 &&
+      (!oneWord ||
+        MONEY.test(sentence[0]) ||
+        NUMBER_CELL.test(sentence[0]) ||
+        writesAmount(next, amount))
+    ) {
       return sentence.index + index;
     }
   }
