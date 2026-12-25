@@ -119,8 +119,9 @@ export const isChatAnswer = ({ components }: Message): boolean =>
     (row) =>
       row.type === ComponentType.ActionRow &&
       row.components.some(
-        ({ customId }) =>
-          customId?.startsWith(`${FEEDBACK_BUTTON_ID}:`) === true,
+        (component) =>
+          'customId' in component &&
+          component.customId?.startsWith(`${FEEDBACK_BUTTON_ID}:`) === true,
       ),
   );
 

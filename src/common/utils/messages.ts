@@ -113,19 +113,19 @@ export const safeReplyToInteraction = async (
     | MessageContextMenuCommandInteraction
     | UserContextMenuCommandInteraction,
   message: string,
-  options?: {
+  options: {
     ephemeral?: boolean;
     language?: string;
     mentionUserIds?: readonly string[];
     useCodeBlock?: boolean;
-  },
+  } = {},
 ) => {
   const {
     ephemeral = false,
     language = '',
     mentionUserIds = [],
     useCodeBlock = false,
-  } = options ?? {};
+  } = options;
   const mentionOptions = allowedMentions(mentionUserIds);
   const ephemeralOptions = ephemeral
     ? ({ flags: MessageFlags.Ephemeral } as const)
@@ -594,13 +594,9 @@ const pruneSurplusMessages = async (
 export const safeStreamReplyToInteraction = async (
   interaction: StreamableInteraction,
   produce: EventProducer,
-  options?: StreamReplyOptions,
+  options: StreamReplyOptions = {},
 ): Promise<Message[]> => {
-  const {
-    language = '',
-    mentionUserIds = [],
-    useCodeBlock = false,
-  } = options ?? {};
+  const { language = '', mentionUserIds = [], useCodeBlock = false } = options;
 
   const baseOptions = {
     ...NO_EMBEDS,
@@ -707,13 +703,9 @@ export const safeStreamReplyToInteraction = async (
 export const safeStreamReplyToMessage = async (
   message: Message,
   produce: EventProducer,
-  options?: StreamReplyOptions,
+  options: StreamReplyOptions = {},
 ): Promise<Message[]> => {
-  const {
-    language = '',
-    mentionUserIds = [],
-    useCodeBlock = false,
-  } = options ?? {};
+  const { language = '', mentionUserIds = [], useCodeBlock = false } = options;
 
   const baseOptions = {
     ...NO_EMBEDS,

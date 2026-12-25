@@ -23,7 +23,9 @@ const MAX_LABEL_LENGTH = 80;
 const isFollowUpRow = (row: Message['components'][number]): boolean =>
   row.type === ComponentType.ActionRow &&
   row.components.some(
-    ({ customId }) => customId?.startsWith(`${FOLLOW_UP_BUTTON_ID}:`) === true,
+    (component) =>
+      'customId' in component &&
+      component.customId?.startsWith(`${FOLLOW_UP_BUTTON_ID}:`) === true,
   );
 
 const actionRows = ({ components }: Pick<Message, 'components'>) =>

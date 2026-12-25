@@ -32,7 +32,9 @@ export const hasTicketCloseButton = (
     .some(
       (component) =>
         component.type === ComponentType.ActionRow &&
-        component.components.some((child) => child.customId === customId),
+        component.components.some(
+          (child) => 'customId' in child && child.customId === customId,
+        ),
     );
 
 // Older modal tickets carry the footer embed; newer ones carry a text marker, and
