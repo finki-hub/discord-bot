@@ -708,12 +708,18 @@ const writesAmount = (answer: string, amount: number | undefined): boolean =>
         Number(number.replaceAll('.', '').replace(',', '.')) === amount,
     );
 
-// A sentence or a line; the dot in "2.000" ends neither.
-const SENTENCE = /(?:[^\n!.;?]|[!.;?](?!\s))+/gu;
+// A sentence or a line; the dots in "2.000" and "300 ден. за" end neither.
+const SENTENCE =
+  /(?:[^\n!.;?]|[!.;?](?!\s)|(?<=ден)\.(?!\s+\p{Uppercase_Letter}))+/gu;
 // Not "оцена", "причина" or "платформа".
 const MONEY =
   /(?<!\p{Letter})(?:денар|(?:на|у)?пла[тќ](?!ф)|чин[аи]|цен[аи]|такс|трошо)/iu;
 const NUMBER_CELL = /\|[\s*]*\d/u;
+
+const isAboutMoney = (sentence: string): boolean =>
+  MONEY.test(sentence) ||
+  NUMBER_CELL.test(sentence) ||
+  sentence.match(PRICES) !== null;
 
 // Where the answer names the fee: all its words in one sentence, or anywhere
 // when its price is there too. Words spread over an answer mean nothing alone:
@@ -735,10 +741,7 @@ const feeIndex = (
 
     if (
       index !== -1 &&
-      (!oneWord ||
-        MONEY.test(sentence[0]) ||
-        NUMBER_CELL.test(sentence[0]) ||
-        writesAmount(next, amount))
+      (!oneWord || isAboutMoney(sentence[0]) || writesAmount(next, amount))
     ) {
       return sentence.index + index;
     }

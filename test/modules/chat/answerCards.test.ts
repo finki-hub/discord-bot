@@ -439,6 +439,11 @@ describe('payment cards', () => {
     expect(card?.url).toBe(indexPage);
   });
 
+  test('reads a price written as "300 ден." beside the fee', () => {
+    expect(embedsOf([index], 'Нов индекс: 300 ден.')).toHaveLength(1);
+    expect(embedsOf([index], 'Треба 300 ден. за индекс.')).toHaveLength(1);
+  });
+
   test('needs the words of a fee together, or its price', () => {
     const papers = payment({
       amount: 6_200,
