@@ -439,6 +439,27 @@ describe('payment cards', () => {
     expect(card?.url).toBe(indexPage);
   });
 
+  test('needs the words of a fee together, or its price', () => {
+    const papers = payment({
+      amount: 6_200,
+      title: 'Документи по дипломирање',
+      url: 'https://payments.finki-hub.com/graduation/',
+    });
+
+    expect(
+      embedsOf(
+        [papers, index],
+        'Понеси индекс.\n- оригинал диплома;\n- препораки и други документи.',
+      ),
+    ).toHaveLength(0);
+    expect(
+      embedsOf(
+        [papers],
+        'По дипломирањето се плаќа такса.\nДокументите чинат 6.200 денари.',
+      ),
+    ).toHaveLength(1);
+  });
+
   test('leaves the variants nobody asked about to the order page', () => {
     const [card] = embedsOf(
       [
