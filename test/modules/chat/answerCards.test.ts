@@ -430,6 +430,15 @@ describe('payment cards', () => {
     expect(card?.url).toBe(`${indexPage}?choice=duplicate`);
   });
 
+  test('takes both numbers of "300 или 1.500 денари" for prices', () => {
+    const [card] = embedsOf(
+      [index],
+      'Дупликат индекс чини 300 или **1.500** денари.',
+    );
+
+    expect(card?.url).toBe(indexPage);
+  });
+
   test('leaves the variants nobody asked about to the order page', () => {
     const [card] = embedsOf(
       [

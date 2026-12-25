@@ -692,15 +692,21 @@ const paymentNameIndex = (answer: string, name: string): number => {
     : Math.min(...indexes);
 };
 
-// A number of denars, as "2.000 ден." or "**2000** денари".
-const PRICE = /(?<![\d.])\d+(?:\.\d{3})*(?=(?:,00)?[\s*]*ден(?:\.|ар))/gu;
+// Numbers of denars, as "2.000 ден.", "**2000** денари" or "300 или 1.500
+// денари", but not "100 дена".
+const PRICES =
+  /\d(?:[\d\s*,./–-]|или|и|до){0,40}(?:ден(?!\p{Letter})|денар|мкд)/giu;
+const NUMBER = /\d+(?:\.\d{3})*(?:,\d+)?/gu;
 
 // Whether the answer writes the amount as a price.
 const writesAmount = (answer: string, amount: number | undefined): boolean =>
   amount !== undefined &&
-  (answer.match(PRICE) ?? []).some(
-    (number) => Number(number.replaceAll('.', '')) === amount,
-  );
+  (answer.match(PRICES) ?? [])
+    .flatMap((prices) => prices.match(NUMBER) ?? [])
+    .some(
+      (number) =>
+        Number(number.replaceAll('.', '').replace(',', '.')) === amount,
+    );
 
 // The variants the answer means, by name or by price, and the page to open. It
 // opens on a variant only when no other one can be meant: a wrong fee filled in
