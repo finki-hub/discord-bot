@@ -676,13 +676,16 @@ const wordStartIndex = (haystack: string, stem: string): number => {
   return -1;
 };
 
+// Lower case, with "двегодишни" spelled as the labels do, "двогодишни".
+const nameText = (value: string): string =>
+  value.toLocaleLowerCase('mk').replaceAll('двегодишн', 'двогодишн');
+
 // Where the answer names the fee, its words inflected as they may be:
 // "мирувањето на студиите" names "Мирување на студиите". Every word of three
 // letters or more must start a word of the answer.
 const paymentNameIndex = (answer: string, name: string): number => {
-  const haystack = answer.toLocaleLowerCase('mk');
-  const indexes = name
-    .toLocaleLowerCase('mk')
+  const haystack = nameText(answer);
+  const indexes = nameText(name)
     .split(NAME_BREAK)
     .filter((word) => word.length >= MIN_NAME_WORD)
     .map((word) => wordStartIndex(haystack, word.slice(0, STEM_LENGTH)));
@@ -721,6 +724,22 @@ const isAboutMoney = (sentence: string): boolean =>
   NUMBER_CELL.test(sentence) ||
   sentence.match(PRICES) !== null;
 
+// "Електронско запишување и заверување на семестар" goes by its first part too,
+// where the same sentence gives its price.
+const shortNameIndex = (
+  sentence: string,
+  name: string,
+  amount: number | undefined,
+): number => {
+  const [short, rest] = name.split(' и ', 2);
+
+  return short !== undefined &&
+    rest !== undefined &&
+    writesAmount(sentence, amount)
+    ? paymentNameIndex(sentence, short)
+    : -1;
+};
+
 // Where the answer names the fee: all its words in one sentence, or anywhere
 // when its price is there too. Words spread over an answer mean nothing alone:
 // "диплома" and "други документи" are not "Документи по дипломирање". A fee of
@@ -736,7 +755,9 @@ const feeIndex = (
   const sentences = answer.matchAll(SENTENCE).toArray();
 
   for (const [position, sentence] of sentences.entries()) {
-    const index = paymentNameIndex(sentence[0], name);
+    const full = paymentNameIndex(sentence[0], name);
+    const index =
+      full === -1 ? shortNameIndex(sentence[0], name, amount) : full;
     const next = sentences[position + 1]?.[0] ?? '';
 
     if (
@@ -751,6 +772,10 @@ const feeIndex = (
     ? paymentNameIndex(answer, name)
     : -1;
 };
+
+// Studies whose participation depends on the credits: the order must not open on
+// the price of the others when the answer covers these too.
+const PER_CREDIT = /(?<!\p{Letter})(?:квот|кофинанс|стручни)/iu;
 
 // The variants the answer means, by name or by price, and the page to open. It
 // opens on a variant only when no other one can be meant: a wrong fee filled in
@@ -769,11 +794,40 @@ const namedVariants = (
     only !== undefined &&
     others.length === 0 &&
     feeIndex(answer, only.label, only.amount) !== -1 &&
-    paymentNameIndex(title, only.label) === -1;
+    paymentNameIndex(title, only.label) === -1 &&
+    !(only.label.startsWith(`${title}: `) && PER_CREDIT.test(answer));
 
   return {
     named: named.map(({ label }) => label),
     orderUrl: (clear ? only.url : undefined) ?? url,
+  };
+};
+
+// A variant labelled with its fee, as "Партиципација: Двогодишни магистерски
+// студии", concerns only some students: it shows only when the answer names it,
+// and without the fee. Its price then stands instead of how the others work
+// theirs out.
+const withShownVariants = (
+  { amountNote, variants = [], ...payment }: PaymentCard,
+  answer: string,
+): PaymentCard => {
+  const prefix = `${payment.title}: `;
+  const short = (label: string) =>
+    label.startsWith(prefix) ? label.slice(prefix.length) : label;
+  const kept = variants
+    .filter(
+      ({ label }) => !label.startsWith(prefix) || payment.named.includes(label),
+    )
+    .map((variant) => ({ ...variant, label: short(variant.label) }));
+  const replacesNote =
+    payment.named.some((label) => label.startsWith(prefix)) &&
+    !PER_CREDIT.test(answer);
+
+  return {
+    ...payment,
+    ...(amountNote !== undefined && !replacesNote && { amountNote }),
+    ...(kept.length > 0 && { variants: kept }),
+    named: payment.named.map((label) => short(label)),
   };
 };
 
@@ -801,11 +855,14 @@ export const selectPayments = (
       if (index !== -1 && !found.has(payment.url)) {
         found.set(payment.url, {
           index,
-          item: {
-            ...payment,
-            ...namedVariants(payment, answer),
-            payee: widget.payee,
-          },
+          item: withShownVariants(
+            {
+              ...payment,
+              ...namedVariants(payment, answer),
+              payee: widget.payee,
+            },
+            answer,
+          ),
         });
       }
     }

@@ -1,6 +1,6 @@
 import type { APIEmbed, EmbedBuilder, Message } from 'discord.js';
 
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, it, test, vi } from 'vitest';
 
 import {
   answerCards,
@@ -364,6 +364,83 @@ describe('payment cards', () => {
     payee: payments.payee,
     type: 'payments',
   });
+
+  it("shows a master's price only when the answer names it", () => {
+    const url = 'https://payments.finki-hub.com/participation/';
+    const participation = {
+      items: [
+        {
+          amountNote: 'Се пресметува од бројот на кредити.',
+          revenueCode: '723012',
+          title: 'Партиципација',
+          url,
+          variants: [
+            {
+              amount: 55_350,
+              label: 'Партиципација: Едногодишни магистерски студии',
+              url: `${url}?choice=masters`,
+            },
+            {
+              amount: 38_438,
+              label: 'Партиципација: Двогодишни магистерски студии',
+              url: `${url}?choice=masters-two-year`,
+            },
+          ],
+        },
+      ],
+      payee: payments.payee,
+      type: 'payments',
+    };
+    const [masters] = embedsOf(
+      [participation],
+      'Партиципацијата за двегодишни магистерски студии е 38.438 денари.',
+    );
+    const [mixed] = embedsOf(
+      [participation],
+      'Во државна квота партиципацијата е 6.150 денари, а за двогодишни магистерски студии 38.438 денари.',
+    );
+    const [others] = embedsOf(
+      [participation],
+      'Партиципацијата во државна квота е 6.150 денари.',
+    );
+
+    expect(masters?.url).toBe(`${url}?choice=masters-two-year`);
+    expect(masters?.description).toContain(
+      'Двогодишни магистерски студии: 38.438 ден.',
+    );
+    expect(masters?.description).not.toContain('кредити');
+    // A state quota student must not get the master's order.
+    expect(mixed?.url).toBe(url);
+    expect(mixed?.description).toContain('Се пресметува од бројот на кредити.');
+    expect(others?.url).toBe(url);
+    expect(others?.description).toContain(
+      'Се пресметува од бројот на кредити.',
+    );
+    expect(others?.description).not.toContain('магистерски');
+  });
+
+  it('knows a fee by the first part of its name next to its price', () => {
+    const fee = {
+      items: [
+        {
+          amount: 100,
+          revenueCode: '723019',
+          title: 'Електронско запишување и заверување на семестар',
+          url: 'https://payments.finki-hub.com/semester-enrollment/',
+        },
+      ],
+      payee: payments.payee,
+      type: 'payments',
+    };
+
+    expect(
+      embedsOf([fee], 'Плаќаш 100 денари за електронско запишување.'),
+    ).toHaveLength(1);
+    expect(
+      embedsOf([fee], 'Електронското запишување е во iKnow.'),
+    ).toHaveLength(0);
+  });
+
   const indexPage = 'https://payments.finki-hub.com/index/';
   const index = payment({
     amount: 300,
