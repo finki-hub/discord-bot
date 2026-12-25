@@ -359,6 +359,131 @@ describe('payment cards', () => {
     ).toHaveLength(0);
   });
 
+  const payment = (fee: object) => ({
+    items: [{ revenueCode: '723019', ...fee }],
+    payee: payments.payee,
+    type: 'payments',
+  });
+  const indexPage = 'https://payments.finki-hub.com/index/';
+  const index = payment({
+    amount: 300,
+    title: 'Индекс',
+    url: indexPage,
+    variants: [
+      {
+        amount: 300,
+        label: 'Индекс-продолжение',
+        url: `${indexPage}?choice=extension`,
+      },
+      {
+        amount: 1_500,
+        label: 'Дупликат индекс',
+        url: `${indexPage}?choice=duplicate`,
+      },
+    ],
+  });
+
+  test('opens the order on the variant the answer means', () => {
+    const [card] = embedsOf([index], 'Дупликат индекс чини 1.500 денари.');
+
+    expect(card?.url).toBe(`${indexPage}?choice=duplicate`);
+    expect(card?.description).toBe(
+      `Дупликат индекс: 1.500 ден.\nИндекс-продолжение: 300 ден.\n[Пополни уплатница](${indexPage}?choice=duplicate)`,
+    );
+
+    // Another wording leaves the choice to the student.
+    expect(
+      embedsOf([index], 'За изгубен индекс се плаќа 1.500 денари.')[0]?.url,
+    ).toBe(indexPage);
+  });
+
+  test('never chooses a variant that any mention of the fee names', () => {
+    const page = 'https://payments.finki-hub.com/study-freeze/';
+    const freeze = payment({
+      amount: 2_000,
+      title: 'Мирување на студиите',
+      url: page,
+      variants: [
+        { amount: 2_000, label: 'Мирување', url: `${page}?choice=freeze` },
+        {
+          amount: 2_000,
+          label: 'Продолжување по мирување',
+          url: `${page}?choice=resume`,
+        },
+      ],
+    });
+
+    expect(
+      embedsOf(
+        [freeze],
+        'При враќање на студиите по мирување се плаќа такса.',
+      )[0]?.url,
+    ).toBe(page);
+  });
+
+  test('takes only a number of denars for a price', () => {
+    const [card] = embedsOf(
+      [index],
+      'Дупликат индекс се бара во рок од 300 дена.',
+    );
+
+    expect(card?.url).toBe(`${indexPage}?choice=duplicate`);
+  });
+
+  test('takes both numbers of "300 или 1.500 денари" for prices', () => {
+    const [card] = embedsOf(
+      [index],
+      'Дупликат индекс чини 300 или **1.500** денари.',
+    );
+
+    expect(card?.url).toBe(indexPage);
+  });
+
+  test('leaves the variants nobody asked about to the order page', () => {
+    const [card] = embedsOf(
+      [
+        payment({
+          title: 'Друга уплата кон ФИНКИ',
+          url: 'https://payments.finki-hub.com/other-finki/',
+          variants: [
+            { label: 'Внесете сами' },
+            { amount: 3_000, label: 'Испишување' },
+            { amount: 1_500, label: 'Промена на изборен предмет' },
+            { amount: 2_000, label: 'Комисиско полагање испит' },
+          ],
+        }),
+      ],
+      'Испишувањето чини 3.000 денари.',
+    );
+
+    expect(card?.description).toContain('Испишување: 3.000 ден.');
+    expect(card?.description).toContain('Други можности на уплатницата: 2');
+    expect(card?.description).not.toContain('Комисиско');
+    expect(card?.description).not.toContain('Внесете сами');
+  });
+
+  test('adds the price per item to the variants', () => {
+    const [card] = embedsOf(
+      [
+        payment({
+          amount: 2_000,
+          perItem: '200 ден. × Број на признаени испити',
+          title: 'Промена на студиска програма',
+          url: 'https://payments.finki-hub.com/program-change/',
+          variants: [
+            { amount: 2_000, label: 'Од иста акредитација' },
+            { amount: 3_000, label: 'Од понова акредитација' },
+          ],
+        }),
+      ],
+      'Промената на студиска програма се плаќа.',
+    );
+
+    expect(card?.description).toContain(
+      'Од иста акредитација: 2.000 ден.\nОд понова акредитација: 3.000 ден.\n+ 200 ден. × Број на признаени испити',
+    );
+  });
+
   const examSessions = {
     items: [
       {

@@ -239,24 +239,59 @@ export const denars = (amount: number): string => {
   return `${groups.join('.')}${decimals} ${labels.denars}`;
 };
 
+// The variants the answer talks about come first; two or more others are left to
+// the order page.
+const shownVariants = ({
+  named,
+  variants = [],
+}: PaymentCard): {
+  hidden: number;
+  shown: NonNullable<PaymentCard['variants']>;
+} => {
+  // The order page also has a choice for typing an own amount.
+  const priced = variants.filter(({ amount }) => amount !== undefined);
+  const all = priced.length > 0 ? priced : variants;
+  const meant = all.filter(({ label }) => named.includes(label));
+  const others = all.filter(({ label }) => !named.includes(label));
+
+  return meant.length > 0 && others.length > 1
+    ? { hidden: others.length, shown: meant }
+    : { hidden: 0, shown: [...meant, ...others] };
+};
+
 const paymentCard = (payment: PaymentCard): EmbedBuilder => {
-  const embed = card().setTitle(clip(payment.title, 256)).setURL(payment.url);
+  const embed = card()
+    .setTitle(clip(payment.title, 256))
+    .setURL(payment.orderUrl);
+  const variants = payment.variants ?? [];
+  // One price for the whole fee; variants that differ each show their own.
+  const samePrice = variants.every(
+    (variant) =>
+      variant.amount === undefined || variant.amount === payment.amount,
+  );
+  // With variants, the price per item comes on top of theirs.
+  const extra = variants.length > 0 ? payment.perItem : undefined;
   const amount =
-    payment.perItem ??
-    (payment.amount === undefined ? undefined : denars(payment.amount));
+    (extra === undefined ? payment.perItem : undefined) ??
+    (!samePrice || payment.amount === undefined
+      ? undefined
+      : denars(payment.amount));
+  const { hidden, shown } = shownVariants(payment);
   const description = [
     amount === undefined ? undefined : `**${amount}**`,
     payment.amountNote,
-    ...(payment.variants ?? []).map((variant) =>
-      variant.amount === undefined || variant.amount === payment.amount
+    ...shown.map((variant) =>
+      samePrice || variant.amount === undefined
         ? variant.label
         : `${variant.label}: ${denars(variant.amount)}`,
     ),
+    extra === undefined ? undefined : `+ ${extra}`,
+    hidden === 0 ? undefined : `${labels.morePaymentChoices}: ${hidden}`,
   ].filter((line) => line !== undefined);
 
   // The order link comes after the clipped lines, so it is never cut.
   embed.setDescription(
-    `${clip(description.join('\n'), 900)}\n[${labels.fillPaymentOrder}](${payment.url})`,
+    `${clip(description.join('\n'), 900)}\n[${labels.fillPaymentOrder}](${payment.orderUrl})`,
   );
   embed.addFields({
     name: labels.payee,
