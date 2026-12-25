@@ -365,6 +365,54 @@ describe('payment cards', () => {
     type: 'payments',
   });
 
+  it('lists the fees of a semester on one card', () => {
+    const page = 'https://payments.finki-hub.com';
+    const fee = (title: string, id: string, rest: object) => ({
+      revenueCode: '723012',
+      title,
+      url: `${page}/${id}/`,
+      when: 'секој семестар',
+      ...rest,
+    });
+    const cards = embedsOf(
+      [
+        {
+          items: [
+            fee('Партиципација', 'participation', {
+              creditPrices: [
+                {
+                  label: 'Државна квота',
+                  price: 205,
+                  url: `${page}/participation/?choice=state`,
+                },
+              ],
+            }),
+            fee('Специфики на студиска програма', 'program-specifics', {
+              amount: 1_000,
+            }),
+            fee('Е-УКИМ', 'e-ukim', { amount: 350 }),
+            fee('ИКСА', 'iksa', {
+              amount: 750,
+              when: 'само во зимски семестар',
+            }),
+          ],
+          payee: payments.payee,
+          type: 'payments',
+        },
+      ],
+      'За 30 кредити во државна квота партиципацијата е 6.150 денари, спецификите на студиската програма 1.000 денари, Е-УКИМ 350 денари и ИКСА 750 денари.',
+    );
+
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.title).toBe('Уплати');
+    expect(cards[0]?.description?.split('\n\n')).toStrictEqual([
+      `**[Партиципација](${page}/participation/?choice=state&credits=30)** · секој семестар\nДржавна квота, 30 кредити: 6.150 ден.`,
+      `**[Специфики на студиска програма](${page}/program-specifics/)**: 1.000 ден. · секој семестар`,
+      `**[Е-УКИМ](${page}/e-ukim/)**: 350 ден. · секој семестар`,
+      `**[ИКСА](${page}/iksa/)**: 750 ден. · само во зимски семестар`,
+    ]);
+  });
+
   it("shows a master's price only when the answer names it", () => {
     const url = 'https://payments.finki-hub.com/participation/';
     const participation = {

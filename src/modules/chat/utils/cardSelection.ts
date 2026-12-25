@@ -953,7 +953,8 @@ export const selectPayments = (
     }
   }
 
-  return byIndex(found.values(), 3);
+  // Five fees make up a semester.
+  return byIndex(found.values(), 6);
 };
 
 const MONTHS = [
