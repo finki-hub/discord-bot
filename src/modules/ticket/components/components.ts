@@ -49,7 +49,7 @@ const buildTicketCreateButtons = (
     const button = new ButtonBuilder()
       .setCustomId(`ticketCreate:${ticketType.id}`)
       .setStyle(ButtonStyle.Secondary);
-    const emoji = emojis[(index + 1).toString()];
+    const emoji = emojis[String(index + 1)];
 
     // The number matches the panel's list; past 10 there is no emoji for it.
     if (emoji === undefined) {
