@@ -125,7 +125,18 @@ const PaymentSchema = z.object({
   // The fee's page on payments.finki-hub.com, which fills in the order.
   url: z.string().regex(/^https:\/\/payments\.finki-hub\.com\/[\da-z-]+\/$/u),
   variants: entries(
-    z.object({ amount: AMOUNT, label: z.string().trim().min(1) }),
+    z.object({
+      amount: AMOUNT,
+      label: z.string().trim().min(1),
+      // The fee's page with this variant chosen.
+      url: z
+        .string()
+        .regex(
+          /^https:\/\/payments\.finki-hub\.com\/[\da-z-]+\/\?choice=[\da-z-]+$/u,
+        )
+        .optional()
+        .catch(undefined),
+    }),
   )
     .optional()
     .catch(undefined),
@@ -235,7 +246,13 @@ export type ConsultationSlot = z.infer<typeof SlotSchema>;
 export type Course = z.infer<typeof CourseSchema>;
 export type Exam = z.infer<typeof ExamSchema>;
 export type ExamSession = z.infer<typeof ExamSessionSchema>;
-export type PaymentCard = z.infer<typeof PaymentSchema> & { payee: string };
+export type PaymentCard = z.infer<typeof PaymentSchema> & {
+  // The labels of the variants the answer talks about.
+  named: readonly string[];
+  // The page that fills in the order, on the variant when only one is meant.
+  orderUrl: string;
+  payee: string;
+};
 export type Person = {
   name: string;
   readAt?: string;
@@ -642,6 +659,8 @@ export const selectCourses = (
 
 const STEM_LENGTH = 5;
 const MIN_NAME_WORD = 3;
+// "Индекс-продолжение" is two words, "Е-УКИМ" one.
+const NAME_BREAK = /\s+|(?<=\p{Letter}{3})-(?=\p{Letter}{3})/u;
 
 const wordStartIndex = (haystack: string, stem: string): number => {
   for (
@@ -664,13 +683,43 @@ const paymentNameIndex = (answer: string, name: string): number => {
   const haystack = answer.toLocaleLowerCase('mk');
   const indexes = name
     .toLocaleLowerCase('mk')
-    .split(WHITESPACE)
+    .split(NAME_BREAK)
     .filter((word) => word.length >= MIN_NAME_WORD)
     .map((word) => wordStartIndex(haystack, word.slice(0, STEM_LENGTH)));
 
   return indexes.length === 0 || indexes.includes(-1)
     ? -1
     : Math.min(...indexes);
+};
+
+// Whether the answer writes the amount, as "2.000" or "2000".
+const writesAmount = (answer: string, amount: number | undefined): boolean =>
+  amount !== undefined &&
+  (answer.match(/\d+(?:\.\d{3})*/gu) ?? []).some(
+    (number) => Number(number.replaceAll('.', '')) === amount,
+  );
+
+// The variants the answer means, by name or by price, and the page to open. It
+// opens on a variant only when no other one can be meant: a wrong fee filled in
+// is worse than one left to choose.
+const namedVariants = (
+  { url, variants = [] }: z.infer<typeof PaymentSchema>,
+  answer: string,
+): Pick<PaymentCard, 'named' | 'orderUrl'> => {
+  const named = variants.filter(
+    ({ amount, label }) =>
+      paymentNameIndex(answer, label) !== -1 || writesAmount(answer, amount),
+  );
+  const [only, ...others] = named;
+  const clear =
+    only !== undefined &&
+    others.length === 0 &&
+    paymentNameIndex(answer, only.label) !== -1;
+
+  return {
+    named: named.map(({ label }) => label),
+    orderUrl: (clear ? only.url : undefined) ?? url,
+  };
 };
 
 // The fees the answer names, by their title or one of their variants, as on
@@ -697,7 +746,11 @@ export const selectPayments = (
       if (index !== -1 && !found.has(payment.url)) {
         found.set(payment.url, {
           index,
-          item: { ...payment, payee: widget.payee },
+          item: {
+            ...payment,
+            ...namedVariants(payment, answer),
+            payee: widget.payee,
+          },
         });
       }
     }
