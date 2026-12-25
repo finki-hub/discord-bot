@@ -419,6 +419,55 @@ describe('payment cards', () => {
     expect(others?.description).not.toContain('магистерски');
   });
 
+  const quotas = {
+    amountNote: 'Се пресметува од бројот на кредити.',
+    creditPrices: [
+      ['Државна квота', 205, 'state'],
+      ['Кофинансирање', 410, 'cofinanced'],
+      ['Стручни студии за програмирање', 615, 'ssp'],
+    ].map(([label, price, id]) => ({
+      label: String(label),
+      price: Number(price),
+      url: `https://payments.finki-hub.com/participation/?choice=${String(id)}`,
+    })),
+    revenueCode: '723012',
+    title: 'Партиципација',
+    url: 'https://payments.finki-hub.com/participation/',
+  };
+
+  it.each([
+    [
+      'За **30 кредити** во државна квота, партиципацијата е **6.150 денари**.',
+      '?choice=state&credits=30',
+    ],
+    [
+      'Партиципацијата со кофинансирање за 24 кредити е 9.840 ден.',
+      '?choice=cofinanced&credits=24',
+    ],
+    // Two kinds of study, two amounts, master's studies, or no amount.
+    [
+      'За 30 кредити партиципацијата е 6.150 денари во државна квота, а со кофинансирање е двојно повеќе.',
+      '',
+    ],
+    [
+      'Во државна квота партиципацијата е 6.150 денари за 30 кредити и 7.380 денари за 36 кредити.',
+      '',
+    ],
+    [
+      'Во државна квота партиципацијата за 30 кредити е 6.150 денари, а за магистерски 900 евра.',
+      '',
+    ],
+    ['Партиципацијата во државна квота е 205 денари по кредит.', ''],
+  ])('opens participation on the quota and credits: %s', (answer, query) => {
+    const [shown] = embedsOf(
+      [{ items: [quotas], payee: payments.payee, type: 'payments' }],
+      answer,
+    );
+
+    expect(shown?.url).toBe(`${quotas.url}${query}`);
+    expect(shown?.description?.includes(quotas.amountNote)).toBe(query === '');
+  });
+
   it('knows a fee by the first part of its name next to its price', () => {
     const fee = {
       items: [
