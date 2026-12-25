@@ -676,13 +676,16 @@ const wordStartIndex = (haystack: string, stem: string): number => {
   return -1;
 };
 
+// Lower case, with "двегодишни" spelled as the labels do, "двогодишни".
+const nameText = (value: string): string =>
+  value.toLocaleLowerCase('mk').replaceAll('двегодишн', 'двогодишн');
+
 // Where the answer names the fee, its words inflected as they may be:
 // "мирувањето на студиите" names "Мирување на студиите". Every word of three
 // letters or more must start a word of the answer.
 const paymentNameIndex = (answer: string, name: string): number => {
-  const haystack = answer.toLocaleLowerCase('mk');
-  const indexes = name
-    .toLocaleLowerCase('mk')
+  const haystack = nameText(answer);
+  const indexes = nameText(name)
     .split(NAME_BREAK)
     .filter((word) => word.length >= MIN_NAME_WORD)
     .map((word) => wordStartIndex(haystack, word.slice(0, STEM_LENGTH)));
@@ -770,6 +773,10 @@ const feeIndex = (
     : -1;
 };
 
+// Studies whose participation depends on the credits: the order must not open on
+// the price of the others when the answer covers these too.
+const PER_CREDIT = /(?<!\p{Letter})(?:квот|кофинанс|стручни)/iu;
+
 // The variants the answer means, by name or by price, and the page to open. It
 // opens on a variant only when no other one can be meant: a wrong fee filled in
 // is worse than one left to choose. Any mention of the fee "Мирување на
@@ -787,7 +794,8 @@ const namedVariants = (
     only !== undefined &&
     others.length === 0 &&
     feeIndex(answer, only.label, only.amount) !== -1 &&
-    paymentNameIndex(title, only.label) === -1;
+    paymentNameIndex(title, only.label) === -1 &&
+    !(only.label.startsWith(`${title}: `) && PER_CREDIT.test(answer));
 
   return {
     named: named.map(({ label }) => label),
@@ -799,11 +807,10 @@ const namedVariants = (
 // студии", concerns only some students: it shows only when the answer names it,
 // and without the fee. Its price then stands instead of how the others work
 // theirs out.
-const withShownVariants = ({
-  amountNote,
-  variants = [],
-  ...payment
-}: PaymentCard): PaymentCard => {
+const withShownVariants = (
+  { amountNote, variants = [], ...payment }: PaymentCard,
+  answer: string,
+): PaymentCard => {
   const prefix = `${payment.title}: `;
   const short = (label: string) =>
     label.startsWith(prefix) ? label.slice(prefix.length) : label;
@@ -812,7 +819,9 @@ const withShownVariants = ({
       ({ label }) => !label.startsWith(prefix) || payment.named.includes(label),
     )
     .map((variant) => ({ ...variant, label: short(variant.label) }));
-  const replacesNote = payment.named.some((label) => label.startsWith(prefix));
+  const replacesNote =
+    payment.named.some((label) => label.startsWith(prefix)) &&
+    !PER_CREDIT.test(answer);
 
   return {
     ...payment,
@@ -846,11 +855,14 @@ export const selectPayments = (
       if (index !== -1 && !found.has(payment.url)) {
         found.set(payment.url, {
           index,
-          item: withShownVariants({
-            ...payment,
-            ...namedVariants(payment, answer),
-            payee: widget.payee,
-          }),
+          item: withShownVariants(
+            {
+              ...payment,
+              ...namedVariants(payment, answer),
+              payee: widget.payee,
+            },
+            answer,
+          ),
         });
       }
     }

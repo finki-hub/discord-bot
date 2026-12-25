@@ -393,7 +393,11 @@ describe('payment cards', () => {
     };
     const [masters] = embedsOf(
       [participation],
-      'Партиципацијата за двогодишни магистерски студии е 38.438 денари.',
+      'Партиципацијата за двегодишни магистерски студии е 38.438 денари.',
+    );
+    const [mixed] = embedsOf(
+      [participation],
+      'Во државна квота партиципацијата е 6.150 денари, а за двогодишни магистерски студии 38.438 денари.',
     );
     const [others] = embedsOf(
       [participation],
@@ -405,6 +409,9 @@ describe('payment cards', () => {
       'Двогодишни магистерски студии: 38.438 ден.',
     );
     expect(masters?.description).not.toContain('кредити');
+    // A state quota student must not get the master's order.
+    expect(mixed?.url).toBe(url);
+    expect(mixed?.description).toContain('Се пресметува од бројот на кредити.');
     expect(others?.url).toBe(url);
     expect(others?.description).toContain(
       'Се пресметува од бројот на кредити.',
