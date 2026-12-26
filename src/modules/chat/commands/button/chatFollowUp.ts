@@ -1,6 +1,9 @@
 import { type ButtonInteraction, MessageFlags } from 'discord.js';
 
-import { rowsWithoutFollowUps } from '@/modules/chat/utils/followUp.js';
+import {
+  followUpRows,
+  rowsWithoutFollowUps,
+} from '@/modules/chat/utils/followUp.js';
 import {
   continueConversation,
   holdConversation,
@@ -19,6 +22,21 @@ const pressed = new Set<string>();
 
 const refuse = async (interaction: ButtonInteraction, content: string) => {
   await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+};
+
+// A question that got no answer can be pressed again.
+const offerAgain = async (
+  interaction: ButtonInteraction,
+  questions: ReturnType<typeof followUpRows>,
+) => {
+  try {
+    const current = await interaction.fetchReply();
+    await interaction.editReply({
+      components: [...rowsWithoutFollowUps(current), ...questions],
+    });
+  } catch {
+    // Best-effort: the answer may be deleted, or the press too long ago.
+  }
 };
 
 export const execute = async (
@@ -60,21 +78,26 @@ export const execute = async (
   try {
     // Deferred, not updated: a later error must not replace the answer's text.
     await interaction.deferUpdate();
+    const heading = commandResponseFunctions.followUpAsked(user.id, question);
     const asked = await message.reply({
       allowedMentions: { parse: [], repliedUser: false },
-      content: commandResponseFunctions.followUpAsked(user.id, question),
+      content: heading,
     });
     // The answer may have been rated since the press.
-    await interaction.editReply({
-      components: rowsWithoutFollowUps(await interaction.fetchReply()),
-    });
-    await continueConversation({
+    const current = await interaction.fetchReply();
+    const questions = followUpRows(current);
+    await interaction.editReply({ components: rowsWithoutFollowUps(current) });
+    const answered = await continueConversation({
       author: user,
       conversation,
+      heading,
       message: asked,
       prompt: question,
       surface: 'follow_up',
     });
+    if (!answered) {
+      await offerAgain(interaction, questions);
+    }
   } finally {
     pressed.delete(message.id);
     finish();

@@ -67,7 +67,7 @@ export const commandResponseFunctions = {
   commandFor: (userId: string) => italic(`за ${userMention(userId)}`),
 
   followUpAsked: (userId: string, question: string) =>
-    `${userMention(userId)} прашува:\n> ${question}`,
+    `-# ${userMention(userId)}: ${question}`,
 };
 
 export const commandErrors = {

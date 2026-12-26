@@ -349,23 +349,25 @@ export const composeStreamView = (view: StreamView): string => {
   return [head, tail].filter((part) => part !== '').join('\n\n');
 };
 
-export const splitStreamMessage = (text: string): string[] => {
-  if (text === '') {
-    return [''];
-  }
-
+// `heading` is a line kept at the top of the first message.
+export const splitStreamMessage = (text: string, heading = ''): string[] => {
+  const top = heading === '' ? '' : `${heading}\n`;
   const messages: string[] = [];
   let rest = text;
+  let limit = MAX_STREAM_LENGTH - top.length;
 
-  while (rest.length > MAX_STREAM_LENGTH) {
-    const [head, tail] = smartSplit(rest, MAX_STREAM_LENGTH);
+  while (rest.length > limit) {
+    const [head, tail] = smartSplit(rest, limit);
     messages.push(head);
     rest = tail;
+    limit = MAX_STREAM_LENGTH;
   }
 
   messages.push(rest);
 
-  return messages;
+  return messages.map((message, index) =>
+    index === 0 ? `${top}${message}` : message,
+  );
 };
 
 const appendText = (view: StreamView, text: string) => {
@@ -489,6 +491,7 @@ const runStreaming = async (
   produce: EventProducer,
   flush: (index: number, content: string) => Promise<void>,
   prune?: (keepCount: number) => Promise<void>,
+  heading?: string,
 ) => {
   const view: StreamView = {
     blocks: [],
@@ -503,7 +506,7 @@ const runStreaming = async (
   let trailing: ReturnType<typeof setTimeout> | undefined;
 
   const flushAll = async () => {
-    const buffers = splitStreamMessage(composeStreamView(view));
+    const buffers = splitStreamMessage(composeStreamView(view), heading);
     for (const [index, buffer] of buffers.entries()) {
       await flush(index, buffer);
     }
@@ -512,9 +515,8 @@ const runStreaming = async (
     await prune?.(buffers.length);
   };
 
-  // Edits run one at a time, in order, whether an event or the trailing timer
-  // triggers them.
-  const edit = async () => {
+  // Drops the waiting edit and lets the running one finish.
+  const settle = async () => {
     clearTimeout(trailing);
     trailing = undefined;
     // eslint-disable-next-line no-unmodified-loop-condition -- the awaited edit resets it
@@ -522,9 +524,15 @@ const runStreaming = async (
       try {
         await editing;
       } catch {
-        // The edit that failed reported its own error; this one still runs.
+        // The edit that failed reported its own error.
       }
     }
+  };
+
+  // Edits run one at a time, in order, whether an event or the trailing timer
+  // triggers them.
+  const edit = async () => {
+    await settle();
     lastEdit = Date.now();
     editing = flushAll();
     try {
@@ -561,7 +569,14 @@ const runStreaming = async (
     }, wait);
   };
 
-  await produce(handleEvent);
+  try {
+    await produce(handleEvent);
+  } catch (error) {
+    // The caller reports the error, maybe in the same message: no progress edit
+    // may land after it.
+    await settle();
+    throw error;
+  }
 
   view.finished = true;
   await edit();
@@ -703,9 +718,17 @@ export const safeStreamReplyToInteraction = async (
 export const safeStreamReplyToMessage = async (
   message: Message,
   produce: EventProducer,
-  options: StreamReplyOptions = {},
+  options: StreamReplyOptions & {
+    // Writes in the message itself, under this line, instead of replying to it.
+    heading?: string | undefined;
+  } = {},
 ): Promise<Message[]> => {
-  const { language = '', mentionUserIds = [], useCodeBlock = false } = options;
+  const {
+    heading,
+    language = '',
+    mentionUserIds = [],
+    useCodeBlock = false,
+  } = options;
 
   const baseOptions = {
     ...NO_EMBEDS,
@@ -714,7 +737,7 @@ export const safeStreamReplyToMessage = async (
   const formatContent = (text: string) =>
     useCodeBlock ? codeBlock(language, text) : text;
 
-  const sentMessages: Message[] = [];
+  const sentMessages: Message[] = heading === undefined ? [] : [message];
 
   const remember = (index: number, sent: Message) => {
     sentMessages[index] = sent;
@@ -741,8 +764,11 @@ export const safeStreamReplyToMessage = async (
     remember(index, sent);
   };
 
-  await runStreaming(produce, flush, (keepCount) =>
-    pruneSurplusMessages(sentMessages, keepCount),
+  await runStreaming(
+    produce,
+    flush,
+    (keepCount) => pruneSurplusMessages(sentMessages, keepCount),
+    heading,
   );
 
   return sentMessages;

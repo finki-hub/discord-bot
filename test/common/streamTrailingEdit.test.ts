@@ -4,7 +4,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 
-import { safeStreamReplyToMessage } from '@/common/utils/messages.js';
+import {
+  safeStreamReplyToMessage,
+  splitStreamMessage,
+} from '@/common/utils/messages.js';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -76,6 +79,60 @@ test('a tool step skipped by the edit throttle still appears while the search ru
   await vi.runAllTimersAsync();
   await reply;
   expect(contents.at(-1)).toBe('Прво ќе проверам.');
+});
+
+test('an answer under a heading is written in the message itself', async () => {
+  const contents: string[] = [];
+  const reply = vi.fn<() => void>();
+  const message = {
+    edit: async ({ content }: { content: string }) => {
+      contents.push(content);
+      return message;
+    },
+    reply,
+  } as unknown as Message;
+
+  const sent = safeStreamReplyToMessage(
+    message,
+    async (emit) => {
+      await emit({ label: 'Размислувам…', type: 'status' });
+      await emit({ text: 'Одговор.', type: 'token' });
+      await emit({ type: 'done' });
+    },
+    { heading: '-# <@42>: Прашање?' },
+  );
+  await vi.runAllTimersAsync();
+
+  await expect(sent).resolves.toEqual([message]);
+  expect(contents[0]).toBe('-# <@42>: Прашање?\nРазмислувам…');
+  expect(contents.at(-1)).toBe('-# <@42>: Прашање?\nОдговор.');
+  expect(reply).not.toHaveBeenCalled();
+});
+
+test('a long answer starts under its heading and fits the message limit', () => {
+  const heading = '-# <@42>: Прашање?';
+  const [first, second] = splitStreamMessage('збор '.repeat(500), heading);
+
+  expect(first?.startsWith(`${heading}\nзбор збор`)).toBe(true);
+  expect(first?.length).toBeLessThanOrEqual(2_000);
+  expect(second?.startsWith('збор')).toBe(true);
+});
+
+test('no progress edit lands after the stream failed', async () => {
+  const contents: string[] = [];
+  const reply = safeStreamReplyToMessage(
+    fakeMessage(contents),
+    async (emit) => {
+      await emit({ label: 'Размислувам…', type: 'status' });
+      await emit({ text: 'мисла', type: 'thinking' });
+      throw new Error('stream lost');
+    },
+  );
+
+  await expect(reply).rejects.toThrow('stream lost');
+  const shown = contents.length;
+  await vi.runAllTimersAsync();
+  expect(contents).toHaveLength(shown);
 });
 
 test('streamed messages never show link previews or allow mentions', async () => {

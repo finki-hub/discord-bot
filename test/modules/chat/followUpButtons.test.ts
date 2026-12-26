@@ -24,7 +24,7 @@ import { commandErrors, commandResponses } from '@/translations/commands.js';
 
 vi.mock('@/modules/chat/utils/reply.js', async (original) => ({
   ...(await original<typeof Reply>()),
-  continueConversation: vi.fn<() => Promise<void>>(async () => {}),
+  continueConversation: vi.fn<() => Promise<boolean>>(async () => true),
 }));
 vi.mock('@/configuration/environment.js', async (original) => ({
   ...(await original<object>()),
@@ -150,8 +150,23 @@ test('asks the pressed question once and removes the questions', async () => {
   expect(post).toHaveBeenCalledOnce();
   expect(post.mock.calls[0]?.[0].content).toContain(QUESTION);
   expect(continueConversation).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ message: asked, prompt: QUESTION }),
+    expect.objectContaining({
+      heading: `-# <@42>: ${QUESTION}`,
+      message: asked,
+      prompt: QUESTION,
+    }),
   );
+});
+
+test('offers the questions again when the pressed one gets no answer', async () => {
+  vi.mocked(continueConversation).mockResolvedValueOnce(false);
+
+  const { editReply } = await press('42');
+
+  expect(editReply).toHaveBeenCalledTimes(2);
+  expect(editReply).toHaveBeenLastCalledWith({
+    components: [feedback, ...followUps],
+  });
 });
 
 test('only the asker can press a question', async () => {
