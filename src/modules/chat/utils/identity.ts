@@ -12,6 +12,7 @@ import {
   ChatUserUpsertSchema,
   SafeErrorDetailSchema,
 } from '../schemas/Credentials.js';
+import { fetchWhenUp } from './fetchWhenUp.js';
 
 const USER_CACHE_LIMIT = 10_000;
 const USER_REQUEST_TIMEOUT_MS = 10_000;
@@ -71,7 +72,7 @@ export const resolveChatUser = async (
 
   let result: Response;
   try {
-    result = await fetch(`${chatbotUrl}/chat/state/users`, {
+    result = await fetchWhenUp(`${chatbotUrl}/chat/state/users`, {
       body: JSON.stringify(body),
       headers: authHeaders(),
       method: 'POST',

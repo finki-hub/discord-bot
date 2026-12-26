@@ -30,6 +30,7 @@ import {
   CHAT_REQUEST_TIMEOUT_MS,
   CHAT_STREAM_IDLE_TIMEOUT_MS,
 } from './constants.js';
+import { fetchWhenUp } from './fetchWhenUp.js';
 import { sanitizeOptions } from './utils.js';
 
 // Await each event so the consumer finishes sending/editing its reply before the
@@ -233,7 +234,7 @@ const fetchWithTimeout = (
   input: string | URL,
   init: FetchOptions = {},
 ): Promise<Response> =>
-  fetch(input, {
+  fetchWhenUp(input, {
     ...init,
     signal: AbortSignal.timeout(CHAT_REQUEST_TIMEOUT_MS),
   });
@@ -250,7 +251,7 @@ const fetchStreamResponse = async (
   }, CHAT_CONNECT_TIMEOUT_MS);
 
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    return await fetchWhenUp(input, { ...init, signal: controller.signal });
   } catch (error) {
     if (controller.signal.aborted) {
       throw new Error('LLM_TIMEOUT', { cause: error });
