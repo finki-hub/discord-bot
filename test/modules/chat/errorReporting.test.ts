@@ -1,8 +1,11 @@
-import type { Message } from 'discord.js';
+import type { Message, User } from 'discord.js';
 
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { handleChatMessage } from '@/modules/chat/utils/reply.js';
+import {
+  continueConversation,
+  handleChatMessage,
+} from '@/modules/chat/utils/reply.js';
 import { handlePromptWithStreaming } from '@/modules/chat/utils/streaming.js';
 
 import { fakeInteraction } from './interactionFixture.js';
@@ -96,4 +99,36 @@ test('conversation failure keeps its reply and safe alert', async () => {
   expect(
     JSON.stringify([reply.mock.calls, mocks.logger.error.mock.calls]),
   ).not.toContain('PRIVATE_');
+});
+
+test('a pressed question that fails shows the error in its own message', async () => {
+  const edit = vi.fn<(options: { content: string }) => Promise<void>>(
+    async () => {},
+  );
+  const reply = vi.fn<() => Promise<void>>(async () => {});
+  const message = {
+    channel: { isThread: () => false },
+    edit,
+    guild: null,
+    reply,
+  } as unknown as Message;
+
+  const answered = await continueConversation({
+    author: { id: 'test-user' } as User,
+    conversation: {
+      conversationId: '00000000-0000-4000-8000-000000000001',
+      history: [],
+      inChatThread: false,
+      key: 'message-id',
+    },
+    heading: '-# <@42>: Прашање?',
+    message,
+    prompt: 'Прашање?',
+    surface: 'follow_up',
+  });
+
+  expect(answered).toBe(false);
+  expect(edit).toHaveBeenCalledOnce();
+  expect(edit.mock.calls[0]?.[0].content).toContain('-# <@42>: Прашање?\n');
+  expect(reply).not.toHaveBeenCalled();
 });

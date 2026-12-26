@@ -489,6 +489,7 @@ const runStreaming = async (
   produce: EventProducer,
   flush: (index: number, content: string) => Promise<void>,
   prune?: (keepCount: number) => Promise<void>,
+  heading?: string,
 ) => {
   const view: StreamView = {
     blocks: [],
@@ -503,7 +504,10 @@ const runStreaming = async (
   let trailing: ReturnType<typeof setTimeout> | undefined;
 
   const flushAll = async () => {
-    const buffers = splitStreamMessage(composeStreamView(view));
+    const content = composeStreamView(view);
+    const buffers = splitStreamMessage(
+      heading === undefined ? content : `${heading}\n${content}`,
+    );
     for (const [index, buffer] of buffers.entries()) {
       await flush(index, buffer);
     }
@@ -703,9 +707,17 @@ export const safeStreamReplyToInteraction = async (
 export const safeStreamReplyToMessage = async (
   message: Message,
   produce: EventProducer,
-  options: StreamReplyOptions = {},
+  options: StreamReplyOptions & {
+    // Writes in the message itself, under this line, instead of replying to it.
+    heading?: string | undefined;
+  } = {},
 ): Promise<Message[]> => {
-  const { language = '', mentionUserIds = [], useCodeBlock = false } = options;
+  const {
+    heading,
+    language = '',
+    mentionUserIds = [],
+    useCodeBlock = false,
+  } = options;
 
   const baseOptions = {
     ...NO_EMBEDS,
@@ -714,7 +726,7 @@ export const safeStreamReplyToMessage = async (
   const formatContent = (text: string) =>
     useCodeBlock ? codeBlock(language, text) : text;
 
-  const sentMessages: Message[] = [];
+  const sentMessages: Message[] = heading === undefined ? [] : [message];
 
   const remember = (index: number, sent: Message) => {
     sentMessages[index] = sent;
@@ -741,8 +753,11 @@ export const safeStreamReplyToMessage = async (
     remember(index, sent);
   };
 
-  await runStreaming(produce, flush, (keepCount) =>
-    pruneSurplusMessages(sentMessages, keepCount),
+  await runStreaming(
+    produce,
+    flush,
+    (keepCount) => pruneSurplusMessages(sentMessages, keepCount),
+    heading,
   );
 
   return sentMessages;

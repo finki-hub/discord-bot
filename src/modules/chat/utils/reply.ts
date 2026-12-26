@@ -1,5 +1,7 @@
 import { type Message, type User } from 'discord.js';
 
+import type { StreamEvent } from '@/common/types/StreamEvent.js';
+
 import { logger } from '@/common/logger/index.js';
 import {
   captureException,
@@ -144,7 +146,11 @@ const showReplyCards = async (
 const handleConversationError = async (
   message: Message,
   error: unknown,
-  { authorId, surface }: { authorId: string; surface: string },
+  {
+    authorId,
+    heading,
+    surface,
+  }: { authorId: string; heading: string | undefined; surface: string },
 ) => {
   if (!Error.isError(error)) {
     throw error;
@@ -174,10 +180,15 @@ const handleConversationError = async (
       : (LLM_ERRORS[error.message] ?? commandErrors.unknownChatError);
 
   try {
-    await message.reply({
-      allowedMentions: { repliedUser: false },
-      content: errorMessage,
-    });
+    await (heading === undefined
+      ? message.reply({
+          allowedMentions: { repliedUser: false },
+          content: errorMessage,
+        })
+      : message.edit({
+          allowedMentions: { parse: [], repliedUser: false },
+          content: `${heading}\n${errorMessage}`,
+        }));
   } catch {
     // Replying with the error is best-effort; ignore failures.
   }
@@ -228,6 +239,9 @@ type Continuation = {
   // Who asks: the bot itself posts the question of a pressed button.
   author: User;
   conversation: NonNullable<ReturnType<typeof resolveConversation>>;
+  // Set when the message is the bot's own and shows only this line, the pressed
+  // question: the answer is then written in it, under the line.
+  heading?: string;
   // The answer replies to this message.
   message: Message;
   prompt: string;
@@ -246,14 +260,16 @@ export const holdConversation = (
     conversationPrivacyKey(conversationId),
   ]);
 
-// The caller holds the conversation until this is done.
+// The caller holds the conversation until this is done. Whether the question got
+// an answer.
 export const continueConversation = async ({
   author,
   conversation: { conversationId, history, inChatThread, key },
+  heading,
   message,
   prompt,
   surface,
-}: Continuation) => {
+}: Continuation): Promise<boolean> => {
   rememberConversationParticipant(key, author.id);
 
   trackCommandInvoked(author.id, {
@@ -262,6 +278,11 @@ export const continueConversation = async ({
     guildId: message.guild?.id ?? null,
     surface,
   });
+
+  const state: StreamAccumulator = {
+    answer: '',
+    errored: false,
+  };
 
   try {
     const models =
@@ -294,14 +315,10 @@ export const continueConversation = async ({
       // The typing indicator is best-effort and must never break the reply.
     }
 
-    const state: StreamAccumulator = {
-      answer: '',
-      errored: false,
-    };
     const startedAt = Date.now();
     const capture: { responseId: null | string } = { responseId: null };
 
-    const messages = await safeStreamReplyToMessage(message, async (emit) => {
+    const produce = async (emit: (event: StreamEvent) => Promise<void>) => {
       capture.responseId = await sendPrompt(
         options,
         { conversationId: persistence.id, discordUserId: author.id },
@@ -316,6 +333,9 @@ export const continueConversation = async ({
           await emit(publicEvent);
         },
       );
+    };
+    const messages = await safeStreamReplyToMessage(message, produce, {
+      heading,
     });
 
     if (hasSavableAnswer(state)) {
@@ -367,13 +387,18 @@ export const continueConversation = async ({
         question: prompt,
         userId: chatUser.id,
       });
+      return true;
     }
   } catch (error) {
     await handleConversationError(message, error, {
       authorId: author.id,
+      // Text that was already written stays, and the error replies to it.
+      heading: state.answer === '' ? heading : undefined,
       surface,
     });
   }
+
+  return false;
 };
 
 export const handleChatMessage = async (message: Message) => {
