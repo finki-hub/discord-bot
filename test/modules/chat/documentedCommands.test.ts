@@ -6,8 +6,9 @@ import { data as promptCommand } from '@/modules/chat/commands/chat/prompt.js';
 import { data as promptContext } from '@/modules/chat/commands/context/prompt.js';
 import { data as promptPrivateContext } from '@/modules/chat/commands/context/promptPrivate.js';
 
-// The chat bot tells students about these commands from its own FAQs, „ФИНКИ Хаб
-// чет-бот“ and „Разговори со чет-ботот“. Update both FAQs when this test changes.
+// The chat bot tells students about these commands from its own FAQs. Update them
+// when this test changes: „ФИНКИ Хаб чет-бот“ and
+// „Разговори со чет-ботот (чување, споделување и бришење)“.
 test('keeps the commands that the FAQs about the bot describe', () => {
   const commands = [
     askCommand,
