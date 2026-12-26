@@ -349,23 +349,25 @@ export const composeStreamView = (view: StreamView): string => {
   return [head, tail].filter((part) => part !== '').join('\n\n');
 };
 
-export const splitStreamMessage = (text: string): string[] => {
-  if (text === '') {
-    return [''];
-  }
-
+// `heading` is a line kept at the top of the first message.
+export const splitStreamMessage = (text: string, heading = ''): string[] => {
+  const top = heading === '' ? '' : `${heading}\n`;
   const messages: string[] = [];
   let rest = text;
+  let limit = MAX_STREAM_LENGTH - top.length;
 
-  while (rest.length > MAX_STREAM_LENGTH) {
-    const [head, tail] = smartSplit(rest, MAX_STREAM_LENGTH);
+  while (rest.length > limit) {
+    const [head, tail] = smartSplit(rest, limit);
     messages.push(head);
     rest = tail;
+    limit = MAX_STREAM_LENGTH;
   }
 
   messages.push(rest);
 
-  return messages;
+  return messages.map((message, index) =>
+    index === 0 ? `${top}${message}` : message,
+  );
 };
 
 const appendText = (view: StreamView, text: string) => {
@@ -504,10 +506,7 @@ const runStreaming = async (
   let trailing: ReturnType<typeof setTimeout> | undefined;
 
   const flushAll = async () => {
-    const content = composeStreamView(view);
-    const buffers = splitStreamMessage(
-      heading === undefined ? content : `${heading}\n${content}`,
-    );
+    const buffers = splitStreamMessage(composeStreamView(view), heading);
     for (const [index, buffer] of buffers.entries()) {
       await flush(index, buffer);
     }
@@ -516,9 +515,8 @@ const runStreaming = async (
     await prune?.(buffers.length);
   };
 
-  // Edits run one at a time, in order, whether an event or the trailing timer
-  // triggers them.
-  const edit = async () => {
+  // Drops the waiting edit and lets the running one finish.
+  const settle = async () => {
     clearTimeout(trailing);
     trailing = undefined;
     // eslint-disable-next-line no-unmodified-loop-condition -- the awaited edit resets it
@@ -526,9 +524,15 @@ const runStreaming = async (
       try {
         await editing;
       } catch {
-        // The edit that failed reported its own error; this one still runs.
+        // The edit that failed reported its own error.
       }
     }
+  };
+
+  // Edits run one at a time, in order, whether an event or the trailing timer
+  // triggers them.
+  const edit = async () => {
+    await settle();
     lastEdit = Date.now();
     editing = flushAll();
     try {
@@ -565,7 +569,14 @@ const runStreaming = async (
     }, wait);
   };
 
-  await produce(handleEvent);
+  try {
+    await produce(handleEvent);
+  } catch (error) {
+    // The caller reports the error, maybe in the same message: no progress edit
+    // may land after it.
+    await settle();
+    throw error;
+  }
 
   view.finished = true;
   await edit();

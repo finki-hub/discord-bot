@@ -283,6 +283,7 @@ export const continueConversation = async ({
     answer: '',
     errored: false,
   };
+  let answered = false;
 
   try {
     const models =
@@ -338,7 +339,8 @@ export const continueConversation = async ({
       heading,
     });
 
-    if (hasSavableAnswer(state)) {
+    answered = hasSavableAnswer(state);
+    if (answered) {
       // Later edits start from the message the cards went on.
       const { answer: lastAnswer, cards } = await showReplyCards(
         messages.at(-1),
@@ -387,7 +389,6 @@ export const continueConversation = async ({
         question: prompt,
         userId: chatUser.id,
       });
-      return true;
     }
   } catch (error) {
     await handleConversationError(message, error, {
@@ -398,7 +399,7 @@ export const continueConversation = async ({
     });
   }
 
-  return false;
+  return answered;
 };
 
 export const handleChatMessage = async (message: Message) => {
