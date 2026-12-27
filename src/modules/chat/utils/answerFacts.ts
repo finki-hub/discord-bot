@@ -3,7 +3,9 @@ const TRAILING_PUNCTUATION = new Set(['!', ',', '.', ':', ';', '?', '_']);
 const CREDITS =
   /(?<![\d,.])(?<count>\d+)[\s-]*(?:ЕКТС|ects|akts|кредит|credit|kredi)/giu;
 const SEMESTERS = [
-  /(?<![\d,.])(?<number>\d+)(?:\.|nd|rd|st|th)?\s*(?:семестар|semest|yarıyıl)/giu,
+  // Not "2 semesters", which is how long something lasts.
+  /(?<![\d,.])(?<number>\d+)(?:\.|nd|rd|st|th)?\s*(?:семестар|semest(?!ers|r[ae]))/giu,
+  /(?<![\d,.])(?<number>\d+)\.\s*yarıyıl/giu,
   /(?:семестар|semest(?:[eë]r|rin?)|yarıyıl)\s*(?<number>\d+)(?!\d|[,.]\d)/giu,
 ];
 
