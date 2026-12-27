@@ -37,7 +37,7 @@ const handleInteraction = async (interaction: Interaction) => {
 };
 
 export const execute = async (...[interaction]: ClientEvents[typeof name]) => {
-  await runInGuildLanguage(interaction.guild?.id, () =>
+  await runInGuildLanguage(interaction.guildId ?? undefined, () =>
     handleInteraction(interaction),
   );
 };

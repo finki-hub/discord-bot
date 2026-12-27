@@ -61,6 +61,13 @@ test.each([
   ['Winter - First midterm', '2026/2027 Зимски - Прв Колоквиум'],
   ['Veror - Kolokuiumi i dytë', '2025/2026 Летен - Втор Колоквиум'],
   ['Eylül', '2025/2026 Септември'],
+  ['Ocak sinav', '2025/2026 Јануари'],
+  ['Wint', '2026/2027 Зимски - Прв Колоквиум'],
+  ['Eyl', '2025/2026 Септември'],
+  ['Shta', '2025/2026 Септември'],
+  ['Ocak sınav dönemi', '2025/2026 Јануари'],
+  ['Afati i provimeve Janar', '2025/2026 Јануари'],
+  ['2025/2026 Bahar ara sınav', '2025/2026 Летен - Втор Колоквиум'],
 ])('opens for the translated "%s" the session %s', (text, name) => {
   expect(suggestSessions(text)[0]).toBe(name);
 });

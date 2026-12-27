@@ -52,8 +52,25 @@ const WORDS = new Map(
     ['ikinci', 'втор'],
     ['midterm', 'колоквиум'],
     ['kolokuiumi', 'колоквиум'],
+    // "Ara sınav", of which "sınav" is only the exam.
+    ['ara', 'колоквиум'],
   ].map(([typed = '', used = '']) => [normalize(typed), used]),
 );
+
+const MIN_WORD_START = 3;
+
+// What a typed word means, also while it is still being typed: "Wint".
+const toSessionWord = (word: string) => {
+  const typed = normalize(word);
+
+  return (
+    WORDS.get(typed) ??
+    (typed.length < MIN_WORD_START
+      ? undefined
+      : WORDS.entries().find(([known]) => known.startsWith(typed))?.[1]) ??
+    word
+  );
+};
 
 // Every session is one, so they tell nothing apart.
 const FILLERS = [
@@ -65,18 +82,20 @@ const FILLERS = [
   'exam',
   'session',
   'afati',
-  'ara',
+  'provim',
   'sınav',
+  'sinav',
+  'dönem',
 ].map((word) => normalize(word));
 
-// The article of "kolokuiumi i dytë", which is not the "i" of "колоквиум I".
-const ALBANIAN_ARTICLE = /(?<!\S)i\s+(?=dyt|par)/giu;
+// The article of "kolokuiumi i dytë" and "afati i provimeve", which is not the "i" of "колоквиум I".
+const ALBANIAN_ARTICLE = /(?<!\S)i\s+(?=dyt|par|provim)/giu;
 
 const toWords = (text: string) =>
   text
     .replaceAll(ALBANIAN_ARTICLE, '')
     .split(WHITESPACE)
-    .map((word) => WORDS.get(normalize(word)) ?? word)
+    .map((word) => toSessionWord(word))
     .filter((word) =>
       FILLERS.every((filler) => !isSameWord(filler, normalize(word))),
     );

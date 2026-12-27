@@ -43,7 +43,7 @@ const crosspost = async (message: Message) => {
 };
 
 export const execute = async (...[message]: ClientEvents[typeof name]) => {
-  await runInGuildLanguage(message.guild?.id, () =>
+  await runInGuildLanguage(message.guildId ?? undefined, () =>
     Promise.all([
       crosspost(message),
       handleChatMessage(message),

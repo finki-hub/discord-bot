@@ -164,14 +164,14 @@ const handleConfigSet = async (interaction: ChatInputCommandInteraction) => {
   const key = BotConfigKeysSchema.parse(
     interaction.options.getString('key', true),
   );
-  const rawValue = interaction.options.getString('value', true);
+  const rawValue = interaction.options.getString('value', true).trim();
   let jsonValue: unknown;
 
   try {
     // The language is a plain word, so it needs no quotes.
     jsonValue =
       key === 'language' && !rawValue.startsWith('"')
-        ? rawValue.trim()
+        ? rawValue
         : JSON.parse(rawValue);
   } catch (error) {
     logger.error(`Failed setting config\n${String(error)}`, {

@@ -18,11 +18,15 @@ const course = (name: string, english: string, fields = {}) =>
   });
 
 const COURSES = [
+  course('Вештачка интелигенција за игри', 'AI for Games', {
+    '2018-name': 'Роботика',
+  }),
+  course('Роботика', 'Robotics'),
   course('Напредни алгоритми', 'Advanced Algorithms (MSc)', {
     cycle: 'second',
   }),
   course('Напредни алгоритми', 'Advanced Algorithms'),
-  course('Компјутерски мрежи', 'Computer Networks'),
+  course('Компјутерски мрежи', 'Computer Networks', { '2018-name': ' ' }),
   course('Компјутерски мрежи и безбедност', 'Computer Networks and Security', {
     '2018-name': 'Мрежна безбедност',
     '2023-code': 'F23L2W001',
@@ -39,6 +43,8 @@ test.each([
   ['Компјутерски мрежи', 'Computer Networks'],
   ['мрежна безбедност', 'Computer Networks and Security'],
   ['Напредни алгоритми', 'Advanced Algorithms'],
+  // Another course had this name before.
+  ['Роботика', 'Robotics'],
   ['Непознат предмет', 'Непознат предмет'],
 ])('calls %s %s', (name, english) => {
   expect(translateCourseName(name)).toBe(name);
@@ -55,6 +61,9 @@ test.each([
     'Advanced Algorithms and (Computer Networks or 60 credits)',
   ],
   ['150 кредити', '150 credits'],
+  ['Компјутерски мрежи ИЛИ 60 ЕКТС', 'Computer Networks or 60 credits'],
+  // A course below has a blank name, which must not match everywhere.
+  ['Компјутерски мрежи + 60 кредити', 'Компјутерски мрежи + 60 кредити'],
   // Half translated is worse than not at all.
   ['Компјутерски мрежи 2', 'Компјутерски мрежи 2'],
   ['Компјутерски мрежи или друг услов', 'Компјутерски мрежи или друг услов'],
@@ -76,7 +85,7 @@ test('joins the English names in the language of the server', () => {
 });
 
 test('puts the English name on the card, with the Macedonian one under it', () => {
-  const networks = COURSES[3];
+  const networks = COURSES.at(-1);
   expect.assert(networks !== undefined);
   const textIn = (language: 'en' | 'mk') =>
     withLanguage(language, () =>

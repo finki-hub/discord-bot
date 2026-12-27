@@ -50,7 +50,7 @@ test('a server and a direct message start in Macedonian', async () => {
   await expect(languageOf()).resolves.toBe('mk');
 });
 
-test.each(['en', '"en"', ' en '])(
+test.each(['en', '"en"', ' en ', ' "en"'])(
   '/config sets the language from %s',
   async (value) => {
     await expect(setLanguage(value)).resolves.toContain('"language": "en"');

@@ -473,7 +473,7 @@ const announcementCard = (item: AnnouncementCard): EmbedBuilder => {
     .setTitle(clip(item.title, 256))
     .setURL(item.url)
     .setFooter({
-      text: `${board.charAt(0).toLocaleUpperCase('mk')}${board.slice(1)}`,
+      text: `${board.charAt(0).toLocaleUpperCase(formats.locale)}${board.slice(1)}`,
     });
 
   if (item.excerpt !== undefined) {

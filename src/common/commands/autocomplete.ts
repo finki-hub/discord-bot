@@ -20,10 +20,17 @@ const toChoice = (value: string, label: string) => ({
   value: value.slice(0, MAX_CHOICE_VALUE_LENGTH),
 });
 
+const toUniqueLabel = (label: string, value: string) => {
+  const both = `${label} (${value})`;
+
+  return both.length > MAX_CHOICE_NAME_LENGTH ? value : both;
+};
+
 type ToLabel = (value: string) => string;
 
 // The first values that can be told apart, as many as fit. `toLabel` gives what
-// to show for each; one that another choice already shows gets the value too.
+// to show for each; one that another choice already shows gets the value too, or
+// only the value when both do not fit.
 export const toChoices = (
   values: readonly string[],
   toLabel: ToLabel = (value) => value,
@@ -33,13 +40,14 @@ export const toChoices = (
 
   for (const value of values) {
     const label = toLabel(value);
-    const choice = toChoice(
-      value,
-      label !== value && labels.has(label) ? `${label} (${value})` : label,
-    );
+    const shown = toChoice(value, label);
+    const choice =
+      label !== value && labels.has(shown.name)
+        ? toChoice(value, toUniqueLabel(label, value))
+        : shown;
 
     if (!choices.has(choice.value)) {
-      labels.add(label);
+      labels.add(shown.name).add(choice.name);
       choices.set(choice.value, choice);
     }
 

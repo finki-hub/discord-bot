@@ -26,29 +26,30 @@ type EnglishNames = {
   readonly names: readonly string[];
 };
 
-// Every Macedonian name of the courses with its English one. A name that more
-// cycles use means the undergraduate course.
+// Every Macedonian name of the courses with its English one. A name means the
+// course that has it now before one that had it in an accreditation, and the
+// undergraduate course before the others.
 const indexNames = (courses: readonly Course[]): EnglishNames => {
   const byName = new Map<string, string>();
+  const ordered = [
+    ...courses.filter((course) => isUndergraduate(course)),
+    ...courses.filter((course) => !isUndergraduate(course)),
+  ];
+  const add = (name: string | undefined, english: string | undefined) => {
+    const key = nameKey(name ?? '');
 
-  for (const course of [
-    ...courses.filter((entry) => isUndergraduate(entry)),
-    ...courses.filter((entry) => !isUndergraduate(entry)),
-  ]) {
-    const english = englishName(course);
-    const names = [
-      course.name,
-      ...ACCREDITATION_YEARS.map((year) => course[`${year}-name`]),
-    ];
+    if (english !== undefined && key !== '' && !byName.has(key)) {
+      byName.set(key, english);
+    }
+  };
 
-    for (const name of names) {
-      if (
-        english !== undefined &&
-        name !== undefined &&
-        !byName.has(nameKey(name))
-      ) {
-        byName.set(nameKey(name), english);
-      }
+  for (const course of ordered) {
+    add(course.name, englishName(course));
+  }
+
+  for (const course of ordered) {
+    for (const year of ACCREDITATION_YEARS) {
+      add(course[`${year}-name`], englishName(course));
     }
   }
 
@@ -80,7 +81,7 @@ export const translateCourseName = (name: string): string =>
     : (englishNames().byName.get(nameKey(name)) ?? name);
 
 const SEPARATOR = /^[\s(),./;–-]+/u;
-const CREDITS = /^(?<credits>\d+)\s*кредити(?!\p{Letter})/u;
+const CREDITS = /^(?<credits>\d+)\s*(?:кредити|ектс)(?!\p{Letter})/u;
 const CONNECTOR = /^(?<word>или|и)(?![\p{Letter}\p{Number}])/u;
 const CONTINUES_WORD = /^[\p{Letter}\p{Number}]/u;
 
@@ -106,7 +107,7 @@ const nextPart = (
     return { length: name.length, translated: byName.get(name) ?? name };
   }
 
-  const credits = CREDITS.exec(text);
+  const credits = CREDITS.exec(key);
 
   if (credits !== null) {
     return {
@@ -117,7 +118,7 @@ const nextPart = (
     };
   }
 
-  const word = CONNECTOR.exec(text)?.groups?.['word'];
+  const word = CONNECTOR.exec(key)?.groups?.['word'];
   const { prerequisiteWords } = translations();
 
   return word === undefined

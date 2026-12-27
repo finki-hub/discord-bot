@@ -77,3 +77,9 @@ test('searches the new courses after a reload', () => {
 
   expect(getClosestCourse('Роботика')).toBe('Роботика');
 });
+
+test('names the closest courses to an English name once', () => {
+  expect(getNearestCourses('Structured programming 2')).toStrictEqual([
+    'Структурно програмирање',
+  ]);
+});
