@@ -50,7 +50,8 @@ export const execute = async (
 
   await handlePagination<string>({
     entries: commands,
-    getComponent: getListCommandsComponent,
+    getComponent: (entries, page) =>
+      getListCommandsComponent(entries, page, interaction.locale),
     interaction,
     paginationArguments: args,
   });

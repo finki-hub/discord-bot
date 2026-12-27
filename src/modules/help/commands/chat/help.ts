@@ -12,12 +12,16 @@ import {
 } from '@/core/utils/permissions.js';
 import { getListCommandsComponent } from '@/modules/list/components/components.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'help';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
-  .setDescription(commandDescriptions[name]);
+  .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  );
 
 export const execute = async (interaction: ChatInputCommandInteraction) => {
   let commands: string[];
@@ -45,7 +49,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
   }
 
   await interaction.editReply({
-    components: [getListCommandsComponent(commands, 0)],
+    components: [getListCommandsComponent(commands, 0, interaction.locale)],
     flags: MessageFlags.IsComponentsV2,
   });
 };

@@ -9,6 +9,7 @@ import {
 
 import type { StreamEvent } from '@/common/types/StreamEvent.js';
 
+import { translateStep } from '@/translations/dictionaries.js';
 import { labels, toolStatusLabels } from '@/translations/labels.js';
 
 type EventProducer = (
@@ -400,14 +401,14 @@ const applyStatus = (
     if (event.tool) {
       return 'none';
     }
-    view.status = event.label;
+    view.status = translateStep(event.label);
     return 'now';
   }
 
   const override = event.tool ? toolStatusLabels.get(event.tool) : undefined;
   view.hidden.push(...view.blocks);
   view.blocks = [];
-  view.status = override ?? event.label;
+  view.status = translateStep(override ?? event.label);
   return 'now';
 };
 
@@ -427,7 +428,7 @@ const applyToolCall = (
   view.blocks.push({
     step: {
       id: event.id,
-      label: event.label,
+      label: translateStep(event.label),
       name: event.name,
       state: 'running',
       summary: '',
@@ -483,7 +484,7 @@ const applyViewEvent = (view: StreamView, event: StreamEvent): FlushMode => {
     return 'none';
   }
   step.state = event.ok ? 'done' : 'failed';
-  step.summary = event.summary;
+  step.summary = translateStep(event.summary);
   return 'soon';
 };
 

@@ -1,3 +1,5 @@
+import { formats } from '@/translations/labels.js';
+
 const MEETING_HOSTS = new Set([
   'meet.google.com',
   'teams.live.com',
@@ -33,21 +35,28 @@ export const meetingLink = (value: unknown): string | undefined => {
 
 const SKOPJE_TIME_ZONE = 'Europe/Skopje';
 
-// When stale slots were read, as "12.12. во 21:40" in Skopje time, or undefined
-// for anything that is not an ISO time with an offset.
+// When stale slots were read, or undefined for anything that is not an ISO time
+// with an offset.
 export const readAt = (value: unknown): string | undefined => {
   if (typeof value !== 'string') {
     return undefined;
   }
 
   try {
-    const time = Temporal.Instant.from(value)
-      .toZonedDateTimeISO(SKOPJE_TIME_ZONE)
-      .toPlainDateTime();
-    const minutes = String(time.minute).padStart(2, '0');
-
-    return `${String(time.day)}.${String(time.month)}. во ${String(time.hour)}:${minutes}`;
+    return Temporal.Instant.from(value).toString();
   } catch {
     return undefined;
   }
+};
+
+// That time in Skopje, as "12.12. во 21:40".
+export const readAtText = (instant: string): string => {
+  const time =
+    Temporal.Instant.from(instant).toZonedDateTimeISO(SKOPJE_TIME_ZONE);
+  const minutes = String(time.minute).padStart(2, '0');
+
+  return formats.dateAtTime(
+    `${time.day}.${time.month}.`,
+    `${time.hour}:${minutes}`,
+  );
 };

@@ -19,10 +19,12 @@ import {
   sectionDivider,
 } from '@/common/components/card.js';
 import { isButtonUrl } from '@/common/utils/limits.js';
+import { readAtText } from '@/common/utils/meetingLink.js';
 import {
   type Consultation,
   type Consultations,
 } from '@/modules/staff/utils/consultations.js';
+import { translateTerm } from '@/translations/dictionaries.js';
 import { labels } from '@/translations/labels.js';
 
 import { type Staff } from '../schemas/Staff.js';
@@ -37,7 +39,7 @@ const consultationLine = ({
   to,
 }: Consultation) => {
   const dayAndMonth = date.split('-', 2).join('.');
-  const when = `**${day} ${dayAndMonth}.**`;
+  const when = `**${translateTerm(day)} ${dayAndMonth}.**`;
 
   return [
     `${when} ${from}–${to}`,
@@ -65,6 +67,7 @@ const addHeader = (containerBuilder: ContainerBuilder, information: Staff) => {
   const { active, name, photo, position, title } = information;
   const role = [title, position]
     .filter((text) => text.trim().length > 0)
+    .map((text) => translateTerm(text))
     .join(FACT_SEPARATOR);
   const header = new TextDisplayBuilder().setContent(
     [
@@ -148,7 +151,11 @@ export const getStaffComponent = (
         : [labels.noConsultations]),
       ...(consultations.readAt === undefined
         ? []
-        : [subtext(`${labels.consultationsStale} ${consultations.readAt}.`)]),
+        : [
+            subtext(
+              `${labels.consultationsStale} ${readAtText(consultations.readAt)}.`,
+            ),
+          ]),
     ];
 
     containerBuilder

@@ -1,10 +1,12 @@
 import { expect, test, vi } from 'vitest';
 
+import { sessionDisplayName } from '@/modules/session/utils/names.js';
 import {
   getClosestSession,
   getNearestSessions,
   suggestSessions,
 } from '@/modules/session/utils/search.js';
+import { withLanguage } from '@/translations/language.js';
 
 const newestFirst = [
   '2026/2027 Зимски - Прв Колоквиум',
@@ -51,4 +53,34 @@ test.each([
 test('opens none for a session that is not there, but names the nearest', () => {
   expect(getClosestSession('јануари 2027')).toBeNull();
   expect(getNearestSessions('јануари 2027')).toContain('2025/2026 Јануари');
+});
+
+test.each([
+  ['june', '2025/2026 Јуни'],
+  ['January exam session', '2025/2026 Јануари'],
+  ['Winter - First midterm', '2026/2027 Зимски - Прв Колоквиум'],
+  ['Veror - Kolokuiumi i dytë', '2025/2026 Летен - Втор Колоквиум'],
+  ['Eylül', '2025/2026 Септември'],
+  ['Ocak sinav', '2025/2026 Јануари'],
+  ['Wint', '2026/2027 Зимски - Прв Колоквиум'],
+  ['Eyl', '2025/2026 Септември'],
+  ['Shta', '2025/2026 Септември'],
+  ['Ocak sınav dönemi', '2025/2026 Јануари'],
+  ['Afati i provimeve Janar', '2025/2026 Јануари'],
+  ['2025/2026 Bahar ara sınav', '2025/2026 Летен - Втор Колоквиум'],
+])('opens for the translated "%s" the session %s', (text, name) => {
+  expect(suggestSessions(text)[0]).toBe(name);
+});
+
+test.each([
+  ['en', '2025/2026 Summer - First midterm'],
+  ['mk', '2025/2026 Летен - Прв Колоквиум'],
+  ['sq', '2025/2026 Veror - Kolokuiumi i parë'],
+  ['tr', '2025/2026 Bahar - Birinci ara sınav'],
+] as const)('shows a session in %s as %s', (language, shown) => {
+  expect(
+    withLanguage(language, () =>
+      sessionDisplayName('2025/2026 Летен - Прв Колоквиум'),
+    ),
+  ).toBe(shown);
 });

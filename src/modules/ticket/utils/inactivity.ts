@@ -8,6 +8,7 @@ import {
 } from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
+import { currentLanguage } from '@/translations/language.js';
 import {
   ticketMessageFunctions,
   ticketMessages,
@@ -17,7 +18,7 @@ import type { TicketMentions } from './messages.js';
 
 import {
   MAX_TICKET_INACTIVITY_MILLISECONDS,
-  TICKET_REMINDER_FOOTER,
+  TICKET_REMINDER_FOOTERS,
   TICKET_REMINDER_ONE_DAY_MILLISECONDS,
   TICKET_REMINDER_THREE_DAYS_MILLISECONDS,
 } from './constants.js';
@@ -105,12 +106,17 @@ export const getInactivityAction = ({
   return { daysLeft, stage: dueStage, type: 'remind' };
 };
 
+// In any language, since a server can change its own while a ticket is open.
+const REMINDER_FOOTERS: readonly string[] = Object.values(
+  TICKET_REMINDER_FOOTERS,
+);
+
 export const isTicketReminder = (
   message: Pick<Message, 'author' | 'embeds'>,
 ): boolean =>
   message.author.bot &&
   message.embeds.some((embed) =>
-    embed.footer?.text.startsWith(TICKET_REMINDER_FOOTER),
+    REMINDER_FOOTERS.some((footer) => embed.footer?.text.startsWith(footer)),
   );
 
 export const getReminderDetails = (
@@ -129,7 +135,7 @@ export const getReminderDetails = (
 
     const [prefix, stage] = footer.split(' · ', 2);
 
-    if (prefix !== TICKET_REMINDER_FOOTER) {
+    if (prefix === undefined || !REMINDER_FOOTERS.includes(prefix)) {
       continue;
     }
 
@@ -265,7 +271,7 @@ export const buildTicketReminder = (
   new EmbedBuilder()
     .setDescription(ticketMessageFunctions.ticketInactivityWarning(daysLeft))
     .setFooter({
-      text: `${TICKET_REMINDER_FOOTER} · ${stage} · ${ticketMessages.ticketReminderLastActivity}`,
+      text: `${TICKET_REMINDER_FOOTERS[currentLanguage()]} · ${stage} · ${ticketMessages.ticketReminderLastActivity}`,
     })
     .setTimestamp(lastActivity);
 

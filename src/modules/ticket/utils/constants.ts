@@ -1,3 +1,5 @@
+import type { Language } from '@/translations/language.js';
+
 export const DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
   hour: '2-digit',
@@ -35,10 +37,20 @@ export const TICKET_START_LOOKBACK_LIMIT = 50;
 // tickets rely on it to be recognized as started during maintenance.
 export const TICKET_REQUEST_FOOTER = 'Барање за тикет';
 
-// Persisted marker in the plain-text ticket header. Keep this value stable:
-// maintenance deletes tickets it cannot recognize as started.
-export const TICKET_REQUEST_MARKER = '-# Приватен тикет од';
+// Persisted markers in the plain-text ticket header, in each language. Keep these
+// values stable: maintenance deletes tickets it cannot recognize as started.
+export const TICKET_REQUEST_MARKERS = {
+  en: '-# Private ticket from',
+  mk: '-# Приватен тикет од',
+  sq: '-# Tiketë private nga',
+  tr: '-# Özel destek talebi, gönderen:',
+} as const satisfies Record<Language, string>;
 
-// Persisted marker for inactivity warnings. Keep this value stable: the
+// Persisted markers for inactivity warnings. Keep these values stable: the
 // reminder stage and timestamp are read from these messages during maintenance.
-export const TICKET_REMINDER_FOOTER = 'Автоматска напомена';
+export const TICKET_REMINDER_FOOTERS = {
+  en: 'Automatic reminder',
+  mk: 'Автоматска напомена',
+  sq: 'Kujtesë automatike',
+  tr: 'Otomatik hatırlatma',
+} as const satisfies Record<Language, string>;

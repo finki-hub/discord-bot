@@ -7,12 +7,16 @@ import {
 import { allowedMentions } from '@/common/utils/messages.js';
 import { getAboutComponent } from '@/modules/help/components/components.js';
 import { commandDescriptions } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'about';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
-  .setDescription(commandDescriptions[name]);
+  .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  );
 
 export const execute = (interaction: ChatInputCommandInteraction) => {
   const component = getAboutComponent();

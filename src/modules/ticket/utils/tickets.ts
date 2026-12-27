@@ -20,6 +20,7 @@ import {
   getChannelsProperty,
   getTicketingProperty,
 } from '@/configuration/bot/index.js';
+import { runInGuildLanguage } from '@/configuration/bot/language.js';
 import { client } from '@/core/client.js';
 import { commandErrors } from '@/translations/commands.js';
 import {
@@ -610,7 +611,9 @@ export const maintainTickets = async () => {
     // One by one, and a ticket that fails does not keep the rest waiting.
     for (const thread of ticketThreads.values()) {
       await runSafely(`Maintenance of ticket ${thread.id}`, () =>
-        maintainTicketThread(thread, guild.id),
+        runInGuildLanguage(guild.id, () =>
+          maintainTicketThread(thread, guild.id),
+        ),
       );
     }
   }

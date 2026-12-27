@@ -7,10 +7,8 @@ import { getCommandMention } from '@/common/commands/utils.js';
 import { getPaginationComponent } from '@/common/components/pagination.js';
 import { getNormalizedUrl } from '@/modules/faq/utils/links.js';
 import { commandDescriptions } from '@/translations/commands.js';
-import {
-  componentMessageFunctions,
-  componentMessages,
-} from '@/translations/components.js';
+import { componentMessageFunctions } from '@/translations/components.js';
+import { clientDictionary } from '@/translations/dictionaries.js';
 import { labels } from '@/translations/labels.js';
 
 import { ENTRIES_PER_PAGE } from '../utils/constants.js';
@@ -19,10 +17,18 @@ const LIST_COMMANDS_BUTTON_ID = 'listCommands';
 const LIST_LINKS_BUTTON_ID = 'listLinks';
 const LIST_QUESTIONS_BUTTON_ID = 'listQuestions';
 
-export const getListCommandsComponent = (commands: string[], page: number) =>
+// `locale` is the language of the reader's Discord client, which names the
+// commands of the right-click menu.
+export const getListCommandsComponent = (
+  commands: string[],
+  page: number,
+  locale?: string,
+) =>
   getPaginationComponent({
     buttonId: LIST_COMMANDS_BUTTON_ID,
-    description: componentMessages.allCommands,
+    description: componentMessageFunctions.allCommands(
+      clientDictionary(locale).contextCommandNames,
+    ),
     entries: commands.map(
       (command) =>
         `${getCommandMention(command)}\n${subtext(commandDescriptions[command as keyof typeof commandDescriptions])}`,

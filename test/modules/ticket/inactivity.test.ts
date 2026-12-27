@@ -8,7 +8,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import {
   MAX_TICKET_INACTIVITY_MILLISECONDS,
-  TICKET_REMINDER_FOOTER,
+  TICKET_REMINDER_FOOTERS,
 } from '@/modules/ticket/utils/constants.js';
 import {
   buildTicketReminder,
@@ -43,7 +43,7 @@ const reminderMessage = (stage: '1d' | '3d'): Message =>
     embeds: [
       {
         footer: {
-          text: `${TICKET_REMINDER_FOOTER} · ${stage} · ${ticketMessages.ticketReminderLastActivity}`,
+          text: `${TICKET_REMINDER_FOOTERS.mk} · ${stage} · ${ticketMessages.ticketReminderLastActivity}`,
         },
         timestamp: Temporal.Instant.fromEpochMilliseconds(BASELINE).toString(),
       },
@@ -57,7 +57,7 @@ const malformedReminder = (): Message =>
     embeds: [
       {
         footer: {
-          text: `${TICKET_REMINDER_FOOTER} · 3d · ${ticketMessages.ticketReminderLastActivity}`,
+          text: `${TICKET_REMINDER_FOOTERS.mk} · 3d · ${ticketMessages.ticketReminderLastActivity}`,
         },
         timestamp: null,
       },
@@ -273,7 +273,7 @@ describe('buildTicketReminder', () => {
 
     expect(embed.description).toContain('3 дена');
     expect(embed.footer?.text).toBe(
-      `${TICKET_REMINDER_FOOTER} · 3d · ${ticketMessages.ticketReminderLastActivity}`,
+      `${TICKET_REMINDER_FOOTERS.mk} · 3d · ${ticketMessages.ticketReminderLastActivity}`,
     );
     expect(embed.timestamp).not.toBeNull();
     expect(Temporal.Instant.from(embed.timestamp ?? '').epochMilliseconds).toBe(

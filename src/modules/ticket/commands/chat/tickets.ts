@@ -13,7 +13,9 @@ import {
   commandDescriptions,
   commandErrors,
   commandResponses,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'tickets';
 
@@ -25,10 +27,16 @@ export const permissions = {
 export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  )
   .addChannelOption((option) =>
     option
       .setName('channel')
-      .setDescription('Канал во кој да се испрати пораката')
+      .setDescription(optionDescriptions.channel)
+      .setDescriptionLocalizations(
+        localizations((t) => t.optionDescriptions.channel),
+      )
       .setRequired(false),
   )
   .setContexts(InteractionContextType.Guild)

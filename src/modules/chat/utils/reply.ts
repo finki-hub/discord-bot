@@ -18,7 +18,7 @@ import { MAX_TURN_LENGTH, SendPromptOptionsSchema } from '../schemas/Chat.js';
 import { ChatApiError } from '../schemas/Credentials.js';
 import { answerCards, showCards, skopjeNow } from './cards.js';
 import {
-  LLM_ERRORS,
+  llmErrorMessage,
   localizeStreamEvent,
   PRIVATE_STREAM_ERROR_CODES,
   TRANSIENT_LLM_ERRORS,
@@ -177,7 +177,7 @@ const handleConversationError = async (
   const errorMessage =
     error instanceof ChatApiError
       ? commandErrors.llmUnavailable
-      : (LLM_ERRORS[error.message] ?? commandErrors.unknownChatError);
+      : llmErrorMessage(error.message);
 
   try {
     await (heading === undefined

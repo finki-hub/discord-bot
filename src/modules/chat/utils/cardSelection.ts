@@ -657,6 +657,7 @@ export const selectCourses = (
       (text) =>
         firstOf([
           wordIndex(text, course.name),
+          wordIndex(text, course.nameEn ?? ''),
           exactIndex(text, course.abbreviation),
           exactIndex(text, course.code),
         ]),

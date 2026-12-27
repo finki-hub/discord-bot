@@ -7,11 +7,19 @@ import {
 import { CARD_COLOR } from '@/common/components/card.js';
 import { logger } from '@/common/logger/index.js';
 import { getCourseSiteUrl } from '@/common/utils/coursesSite.js';
+import { readAtText } from '@/common/utils/meetingLink.js';
 import { allowedMentions } from '@/common/utils/messages.js';
 import { errorCategory } from '@/common/utils/safeError.js';
 import { courseChannelText } from '@/modules/course/utils/details.js';
+import {
+  translateCourseName,
+  translateCourseText,
+} from '@/modules/course/utils/names.js';
+import { sessionDisplayName } from '@/modules/session/utils/names.js';
 import { fullDate } from '@/translations/commands.js';
-import { labels } from '@/translations/labels.js';
+import { translateTerm } from '@/translations/dictionaries.js';
+import { formats, labels } from '@/translations/labels.js';
+import { currentLanguage } from '@/translations/language.js';
 
 import { type AnswerFacts, answerFacts } from './answerFacts.js';
 import {
@@ -43,6 +51,13 @@ const MAX_SLOTS = 6;
 const clip = (value: string, max: number): string =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
 
+// Macedonian writes its weekdays in lower case.
+const dayName = (day: string) => {
+  const name = translateTerm(day);
+
+  return name === day ? day.toLocaleLowerCase('mk') : name;
+};
+
 // "**среда 25.11.** 16:00–18:00 · ТМФ 320", as on the /staff card.
 const slotLine = ({
   date,
@@ -58,7 +73,7 @@ const slotLine = ({
     .map(Number)
     .toReversed()
     .join('.');
-  const when = `**${day.toLocaleLowerCase('mk')} ${dayAndMonth}.**`;
+  const when = `**${dayName(day)} ${dayAndMonth}.**`;
 
   return [
     `${when} ${starts}–${ends}`,
@@ -103,7 +118,10 @@ const personCard = (
   facts: AnswerFacts,
 ): EmbedBuilder => {
   const embed = card().setTitle(clip(name, 256));
-  const role = [staff?.title, staff?.position].filter(Boolean).join(' · ');
+  const role = [staff?.title, staff?.position]
+    .filter((text) => text !== undefined)
+    .map((text) => translateTerm(text))
+    .join(' · ');
 
   if (role !== '') {
     embed.setDescription(role);
@@ -138,34 +156,44 @@ const personCard = (
     });
   }
   if (readAt !== undefined) {
-    embed.setFooter({ text: `${labels.consultationsStale} ${readAt}.` });
+    embed.setFooter({
+      text: `${labels.consultationsStale} ${readAtText(readAt)}.`,
+    });
   }
 
   return embed;
 };
 
 const semesterSeason = (semester: number) =>
-  semester % 2 === 0 ? 'летен' : 'зимски';
+  semester % 2 === 0 ? labels.summerSemester : labels.winterSemester;
 
 const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
+  const inMacedonian = currentLanguage() === 'mk';
+  const name = inMacedonian
+    ? course.name
+    : (course.nameEn ?? translateCourseName(course.name));
+  const otherName = inMacedonian ? course.nameEn : course.name;
   const title =
     course.abbreviation === undefined
-      ? course.name
-      : `${course.name} (${course.abbreviation})`;
+      ? name
+      : `${name} (${course.abbreviation})`;
   const embed = card()
     .setTitle(clip(title, 256))
     .setURL(getCourseSiteUrl(course.code ?? course.name));
-  const inline = (name: string, value: string | undefined) => {
-    addInline(embed, name, value);
+  const inline = (label: string, value: string | undefined) => {
+    addInline(embed, label, value);
   };
-  const list = (name: string, values: readonly string[] | undefined) => {
+  const list = (label: string, values: readonly string[] | undefined) => {
     if (values !== undefined && values.length > 0) {
-      embed.addFields({ name, value: clip(values.join(', '), FIELD_LIMIT) });
+      embed.addFields({
+        name: label,
+        value: clip(values.join(', '), FIELD_LIMIT),
+      });
     }
   };
 
-  if (course.nameEn !== undefined) {
-    embed.setDescription(`*${course.nameEn}*`);
+  if (otherName !== undefined && otherName !== name) {
+    embed.setDescription(`*${otherName}*`);
   }
 
   inline(labels.code, course.code);
@@ -179,7 +207,7 @@ const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
     labels.credits,
     course.credits === undefined || facts.statesCredits(course.credits)
       ? undefined
-      : `${course.credits} ЕКТС`,
+      : `${course.credits} ${labels.ects}`,
   );
   inline(labels.accreditation, course.accreditation);
 
@@ -206,14 +234,16 @@ const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
   ) {
     const { count, url } = course.recordings;
     const text =
-      count === undefined ? 'recordings.finki-hub.com' : `${count} снимки`;
+      count === undefined
+        ? 'recordings.finki-hub.com'
+        : formats.recordings(count);
     embed.addFields({ name: labels.recordings, value: `[${text}](${url})` });
   }
 
   if (course.prerequisites !== undefined) {
     embed.addFields({
       name: labels.prerequisite,
-      value: clip(course.prerequisites, FIELD_LIMIT),
+      value: clip(translateCourseText(course.prerequisites), FIELD_LIMIT),
     });
   }
 
@@ -225,7 +255,7 @@ const courseCard = (course: Course, facts: AnswerFacts): EmbedBuilder => {
   return embed;
 };
 
-// "2.000,50 ден.", the same on any ICU build.
+// "2.000,50 ден." or "2,000.50 den.", the same on any ICU build.
 export const denars = (amount: number): string => {
   const [whole = '', fraction = '00'] = amount.toFixed(2).split('.', 2);
   const groups: string[] = [];
@@ -234,9 +264,10 @@ export const denars = (amount: number): string => {
     groups.unshift(whole.slice(Math.max(0, end - 3), end));
   }
 
-  const decimals = fraction === '00' ? '' : `,${fraction}`;
+  const decimals =
+    fraction === '00' ? '' : `${formats.decimalSeparator}${fraction}`;
 
-  return `${groups.join('.')}${decimals} ${labels.denars}`;
+  return `${groups.join(formats.groupSeparator)}${decimals} ${labels.denars}`;
 };
 
 // The variants the answer talks about come first; two or more others are left to
@@ -370,7 +401,12 @@ const examLines = (exam: Exam): string => {
     .filter((part) => part !== undefined && part !== '')
     .join(' · ');
 
-  return [`**${exam.title}**`, when, where, exam.session]
+  return [
+    `**${translateCourseText(exam.title)}**`,
+    when,
+    where,
+    sessionDisplayName(exam.session),
+  ]
     .filter((line) => line !== '')
     .join('\n');
 };
@@ -391,7 +427,7 @@ const examSessionCard = (
     ? []
     : [
         card()
-          .setTitle(clip(session, 256))
+          .setTitle(clip(sessionDisplayName(session), 256))
           .setURL(url)
           .setDescription(
             `**${fullDate(starts)} – ${fullDate(ends)}**\n[${labels.examSchedule}](${url})`,
@@ -417,7 +453,10 @@ const roomCard = (room: Room, facts: AnswerFacts): EmbedBuilder => {
     labels.capacity,
     room.capacity === undefined ? undefined : String(room.capacity),
   );
-  inline(labels.type, room.kind);
+  inline(
+    labels.type,
+    room.kind === undefined ? undefined : translateTerm(room.kind),
+  );
   inline(
     labels.timetable,
     room.timetable === undefined || facts.hasLink(room.timetable)
@@ -429,11 +468,12 @@ const roomCard = (room: Room, facts: AnswerFacts): EmbedBuilder => {
 };
 
 const announcementCard = (item: AnnouncementCard): EmbedBuilder => {
+  const board = translateTerm(item.board);
   const embed = card()
     .setTitle(clip(item.title, 256))
     .setURL(item.url)
     .setFooter({
-      text: `${item.board.charAt(0).toLocaleUpperCase('mk')}${item.board.slice(1)}`,
+      text: `${board.charAt(0).toLocaleUpperCase(formats.locale)}${board.slice(1)}`,
     });
 
   if (item.excerpt !== undefined) {

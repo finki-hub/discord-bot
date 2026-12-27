@@ -13,11 +13,13 @@ import { resolveInteractionChatUser } from '@/modules/chat/utils/interaction.js'
 import { getValidatedInferenceModel } from '@/modules/chat/utils/requests.js';
 import { handlePromptWithStreaming } from '@/modules/chat/utils/streaming.js';
 import { commandErrors, contextCommandNames } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = contextCommandNames.prompt;
 
 export const data = new ContextMenuCommandBuilder()
   .setName(name)
+  .setNameLocalizations(localizations((t) => t.contextCommandNames.prompt))
   .setType(ApplicationCommandType.Message);
 
 export const executePromptContext = async (

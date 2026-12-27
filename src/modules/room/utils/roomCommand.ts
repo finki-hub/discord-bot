@@ -17,7 +17,9 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 import { getRoomComponent } from '../components/components.js';
 import { getClosestRoom, getNearestRooms } from './search.js';
@@ -26,10 +28,16 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
   data: new SlashCommandBuilder()
     .setName(name)
     .setDescription(commandDescriptions[name])
+    .setDescriptionLocalizations(
+      localizations((t) => t.commandDescriptions[name]),
+    )
     .addStringOption((option) =>
       option
         .setName('room')
-        .setDescription('Просторија')
+        .setDescription(optionDescriptions.room)
+        .setDescriptionLocalizations(
+          localizations((t) => t.optionDescriptions.room),
+        )
         .setRequired(true)
         .setAutocomplete(true),
     )

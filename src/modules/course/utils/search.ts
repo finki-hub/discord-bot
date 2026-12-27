@@ -58,10 +58,21 @@ export const getClosestCourse = (course: string) => {
 };
 
 export const getNearestCourses = (course: string) => {
-  const names = new Set(getCourseNameVariants().map(([, name]) => name));
-
-  return nearestEntries(
-    [...names].map((name) => ({ content: '', name })),
+  // The English names lead to their courses, which are named only once.
+  const names = new Map([
+    ...getCourseEnglishNames(),
+    ...getCourseNameVariants().map(([, name]): [string, string] => [
+      name,
+      name,
+    ]),
+  ]);
+  const nearest = nearestEntries(
+    names
+      .keys()
+      .map((name) => ({ content: '', name }))
+      .toArray(),
     course,
   );
+
+  return [...new Set(nearest.map((name) => names.get(name) ?? name))];
 };

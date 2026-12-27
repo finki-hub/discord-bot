@@ -5,6 +5,7 @@ import {
 } from 'discord.js';
 
 import { contextCommandNames } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 import { executePromptContext } from './prompt.js';
 
@@ -16,6 +17,9 @@ export const ephemeral = true;
 
 export const data = new ContextMenuCommandBuilder()
   .setName(name)
+  .setNameLocalizations(
+    localizations((t) => t.contextCommandNames.promptPrivate),
+  )
   .setType(ApplicationCommandType.Message);
 
 export const execute = async (

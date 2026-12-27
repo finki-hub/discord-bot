@@ -2,6 +2,7 @@ import {
   type BotConfig,
   type BotConfigKeys,
 } from '@/modules/admin/schemas/BotConfig.js';
+import { DEFAULT_LANGUAGE } from '@/translations/language.js';
 
 export const DEFAULT_CONFIGURATION = {
   channels: undefined,
@@ -13,6 +14,7 @@ export const DEFAULT_CONFIGURATION = {
   feedback: {
     enabled: true,
   },
+  language: DEFAULT_LANGUAGE,
   models: {
     embeddings: 'BAAI/bge-m3',
     inference: 'gpt-6-luna',

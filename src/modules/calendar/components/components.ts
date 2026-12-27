@@ -13,6 +13,7 @@ import {
   FACT_SEPARATOR,
   sectionDivider,
 } from '@/common/components/card.js';
+import { translateTerm } from '@/translations/dictionaries.js';
 import { labels } from '@/translations/labels.js';
 
 import type { CalendarEvent } from '../schemas/CalendarEvent.js';
@@ -36,8 +37,8 @@ const relativeTime = (date: Temporal.PlainDate) =>
 
 const currentLine = ({ ends, name }: CalendarEvent, today: string) =>
   ends === today
-    ? `- **${name}**${FACT_SEPARATOR}${labels.lastDayToday}`
-    : `- **${name}**${FACT_SEPARATOR}${labels.until} ${formatDate(ends)}`;
+    ? `- **${translateTerm(name)}**${FACT_SEPARATOR}${labels.lastDayToday}`
+    : `- **${translateTerm(name)}**${FACT_SEPARATOR}${labels.until} ${formatDate(ends)}`;
 
 const comingLine = ({ ends, name, starts }: CalendarEvent) => {
   const days =
@@ -45,7 +46,7 @@ const comingLine = ({ ends, name, starts }: CalendarEvent) => {
       ? formatDate(starts)
       : `${formatDate(starts)} – ${formatDate(ends)}`;
 
-  return `- **${name}**${FACT_SEPARATOR}${days}${FACT_SEPARATOR}${relativeTime(Temporal.PlainDate.from(starts))}`;
+  return `- **${translateTerm(name)}**${FACT_SEPARATOR}${days}${FACT_SEPARATOR}${relativeTime(Temporal.PlainDate.from(starts))}`;
 };
 
 export const getCalendarComponent = (

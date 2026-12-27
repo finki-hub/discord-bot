@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 
-import { createAutocompleteOptions } from '@/common/commands/autocomplete.js';
+import {
+  createAutocompleteOptions,
+  toChoices,
+} from '@/common/commands/autocomplete.js';
 
 const MAX_CHOICE_LENGTH = 100;
 
@@ -114,4 +117,41 @@ test('keeps the order of equally good choices', () => {
       'јуни',
     ).map(({ name }) => name),
   ).toEqual(names);
+});
+
+test('shows a label for each value, and the value when labels repeat', () => {
+  const labels: Record<string, string> = { а: 'Same', б: 'Same', в: 'Other' };
+
+  expect(
+    createAutocompleteOptions(
+      [
+        ['а', 'а'],
+        ['б', 'б'],
+        ['в', 'в'],
+      ],
+      '',
+      (value) => labels[value] ?? value,
+    ),
+  ).toEqual([
+    { name: 'Same', value: 'а' },
+    { name: 'Same (б)', value: 'б' },
+    { name: 'Other', value: 'в' },
+  ]);
+});
+
+test('shows only the value when it does not fit after a repeated label', () => {
+  const long = 'x'.repeat(98);
+
+  expect(toChoices(['а', 'б'], () => long).map(({ name }) => name)).toEqual([
+    long,
+    'б',
+  ]);
+});
+
+test('tells apart labels that are the same once shortened', () => {
+  expect(
+    toChoices(['а', 'б'], (value) => 'x'.repeat(120) + value).map(
+      ({ name }) => name,
+    ),
+  ).toEqual([`${'x'.repeat(99)}…`, 'б']);
 });

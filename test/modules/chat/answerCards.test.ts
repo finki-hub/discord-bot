@@ -890,3 +890,12 @@ describe('course channels on the card', () => {
     });
   });
 });
+
+test('an answer that names a course only in English brings its card', () => {
+  const embeds = embedsOf(
+    [{ ...course, nameEn: 'Operating Systems' }],
+    'Operating Systems is worth 6 credits.',
+  );
+
+  expect(embeds).toHaveLength(1);
+});

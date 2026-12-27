@@ -24,6 +24,7 @@ import {
   courseChannelText,
   getCourseDetails,
 } from '@/modules/course/utils/details.js';
+import { translateCourseName } from '@/modules/course/utils/names.js';
 import {
   getClosestCourse,
   getNearestCourses,
@@ -32,17 +33,25 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'course';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  )
   .addStringOption((option) =>
     option
       .setName('course')
-      .setDescription('Предмет')
+      .setDescription(optionDescriptions.course)
+      .setDescriptionLocalizations(
+        localizations((t) => t.optionDescriptions.course),
+      )
       .setRequired(true)
       .setAutocomplete(true),
   )
@@ -69,7 +78,7 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
       interaction,
       commandErrorFunctions.withNearest(
         commandErrors.courseNotFound,
-        getNearestCourses(courseName),
+        getNearestCourses(courseName).map((name) => translateCourseName(name)),
       ),
     );
     return;
@@ -111,7 +120,9 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
               .map((channel) => courseChannelText(channel))
               .filter((text) => text !== null)
           : [],
-        unlocks: details?.unlocks ?? [],
+        unlocks: (details?.unlocks ?? []).map((name) =>
+          translateCourseName(name),
+        ),
       }),
     ],
     flags: MessageFlags.IsComponentsV2,

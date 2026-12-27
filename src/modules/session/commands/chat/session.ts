@@ -16,6 +16,7 @@ import {
 } from '@/common/utils/messages.js';
 import { getSessionComponent } from '@/modules/session/components/components.js';
 import { getSessions } from '@/modules/session/utils/data.js';
+import { sessionDisplayName } from '@/modules/session/utils/names.js';
 import {
   getClosestSession,
   getNearestSessions,
@@ -24,17 +25,25 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'session';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  )
   .addStringOption((option) =>
     option
       .setName('session')
-      .setDescription('Сесија')
+      .setDescription(optionDescriptions.session)
+      .setDescriptionLocalizations(
+        localizations((t) => t.optionDescriptions.session),
+      )
       .setRequired(true)
       .setAutocomplete(true),
   )
@@ -58,7 +67,9 @@ export const execute = async (interaction: ChatInputCommandInteraction) => {
       interaction,
       commandErrorFunctions.withNearest(
         commandErrors.sessionNotFound,
-        getNearestSessions(session),
+        getNearestSessions(session).map((nearest) =>
+          sessionDisplayName(nearest),
+        ),
       ),
     );
 
