@@ -37,7 +37,13 @@ const monthOf = (word: string): number | undefined => {
 
   const name = word.toLocaleLowerCase('mk');
 
-  return MONTH_NUMBERS.get(name) ?? MONTH_NUMBERS.get(name.replace(ENDING, ''));
+  const stem = name.replace(ENDING, '');
+
+  // "Marta" is a name and not "Mar" with an ending; "majit" is May.
+  return (
+    MONTH_NUMBERS.get(name) ??
+    (stem === 'maj' || stem.length > 3 ? MONTH_NUMBERS.get(stem) : undefined)
+  );
 };
 
 // 15.1.2027 or 15.01.
@@ -53,6 +59,10 @@ const MONTH_FIRST =
   /(?<!\p{Letter}|\d\s)(?<name>[A-Z][a-z]{2,8})\.?\s(?<day>\d{1,2})(?![\d:]|\.\d)(?:,?\s(?<year>\d{4})(?!\d))?/gu;
 // "15th January" and "the 15th of January" as "15 January".
 const ORDINAL = /(?<=\d)(?:nd|rd|st|th)(?!\p{Letter})(?:\sof(?=\s))?/gu;
+
+// The number of a list or the end of a sentence before "March 15".
+const NUMBER_BEFORE_DATE =
+  /(?<!\d)\d{1,2}\.(?=\s+[A-Z][a-z]{2,8}\.?\s\d{1,2}(?![\d:.]))/gu;
 
 type AnswerDate = { day: string; index: number; year: string | undefined };
 
@@ -94,7 +104,9 @@ const writtenDates = (
 
 // Every date the answer writes, its day as "15.1".
 export const answerDates = (answer: string): AnswerDate[] => {
-  const text = answer.replaceAll(ORDINAL, '');
+  const text = answer
+    .replaceAll(ORDINAL, '')
+    .replaceAll(NUMBER_BEFORE_DATE, '');
 
   return [
     ...numericDates(text, NUMERIC_DATE),

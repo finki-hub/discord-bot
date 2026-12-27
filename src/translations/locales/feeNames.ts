@@ -130,7 +130,7 @@ const FEE_NAMES: Readonly<Record<string, Translations>> = {
   Кофинансирање: {
     en: 'Co-financing',
     sq: 'Bashkëfinancim',
-    tr: 'Eş finansman',
+    tr: 'Ortak finansman',
   },
   Мирување: { en: 'Freezing', sq: 'Pezullim', tr: 'Dondurma' },
   'Мирување на студиите': {

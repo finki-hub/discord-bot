@@ -754,20 +754,24 @@ const nameText = (value: string): string =>
     .replaceAll('двегодишн', 'двогодишн')
     .replaceAll(DOTTED_I, 'i');
 
+const nameWords = (name: string): string[] => {
+  const words = nameText(name).replaceAll(':', '').split(NAME_BREAK);
+  const long = words.filter((word) => word.length >= MIN_NAME_WORD);
+
+  // One word of several, as in "Në akreditim më të ri", would say too little.
+  return long.length > 1 ? long : words;
+};
+
 // Where the answer names the fee, its words inflected as they may be:
 // "мирувањето на студиите" names "Мирување на студиите". Every word of three
 // letters or more must start a word of the answer.
 const paymentNameIndex = (answer: string, name: string): number => {
   const haystack = nameText(answer);
-  const indexes = nameText(name)
-    .replaceAll(':', '')
-    .split(NAME_BREAK)
-    .filter((word) => word.length >= MIN_NAME_WORD)
-    .map((word) => wordStartIndex(haystack, word.slice(0, STEM_LENGTH)));
+  const indexes = nameWords(name).map((word) =>
+    wordStartIndex(haystack, word.slice(0, STEM_LENGTH)),
+  );
 
-  return indexes.length === 0 || indexes.includes(-1)
-    ? -1
-    : Math.min(...indexes);
+  return indexes.includes(-1) ? -1 : Math.min(...indexes);
 };
 
 // Numbers of denars, as "2.000 ден.", "**2000** денари" or "300 или 1.500
@@ -802,14 +806,15 @@ const OTHER_MONEY = wordPattern([
   // Albanian
   'çmim',
   'kushto',
-  'pages',
+  'pages[aeë]',
   'pagu',
-  'taks',
+  'taks[aë]',
+  'taksit',
   // Turkish
   'fiyat',
   'harç',
-  'öde',
-  'tutar',
+  'öde(?!v)',
+  'tutar(?!l)',
   'ücret',
 ]);
 const NUMBER_CELL = /\|[\s*]*\d/u;
@@ -974,7 +979,7 @@ const MASTERS =
 
 // What starts the name of each kind of study.
 const KIND_STEMS: Readonly<Record<string, readonly string[]>> = {
-  'Државна квота': ['држав', 'state', 'shtet', 'devlet'],
+  'Државна квота': ['држав', 'state quota', 'state-funded', 'shtet', 'devlet'],
   Кофинансирање: [
     'кофин',
     'cofin',

@@ -4,7 +4,7 @@ const CREDITS =
   /(?<![\d,.])(?<count>\d+)[\s-]*(?:ЕКТС|ects|akts|кредит|credit|kredi)/giu;
 const SEMESTERS = [
   /(?<![\d,.])(?<number>\d+)(?:\.|nd|rd|st|th)?\s*(?:семестар|semest|yarıyıl)/giu,
-  /(?:семестар|semest(?:er|rin?)|yarıyıl)\s*(?<number>\d+)(?!\d|[,.]\d)/giu,
+  /(?:семестар|semest(?:[eë]r|rin?)|yarıyıl)\s*(?<number>\d+)(?!\d|[,.]\d)/giu,
 ];
 
 const withoutTrailingPunctuation = (url: string): string => {
