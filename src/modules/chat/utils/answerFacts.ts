@@ -1,8 +1,13 @@
 const LINK = /https?:\/\/[^\s<>()[\]"'`*“”„«»]+/gu;
 const TRAILING_PUNCTUATION = new Set(['!', ',', '.', ':', ';', '?', '_']);
-const CREDITS = /(?<![\d,.])(?<count>\d+)\s*(?:ЕКТС|кредит)/giu;
-const SEMESTER =
-  /(?<![\d,.])(?<before>\d+)\.?\s*семестар|семестар\s*(?<after>\d+)(?!\d|[,.]\d)/giu;
+const CREDITS =
+  /(?<![\d,.])(?<count>\d+)[\s-]*(?:ЕКТС|ects|akts|кредит|credit|kredi)/giu;
+const SEMESTERS = [
+  // Not "2 semesters", which is how long something lasts.
+  /(?<![\d,.])(?<number>\d+)(?:\.|nd|rd|st|th)?\s*(?:семестар|semest(?!ers|r[ae]))/giu,
+  /(?<![\d,.])(?<number>\d+)\.\s*yarıyıl/giu,
+  /(?:семестар|semest(?:[eë]r|rin?)|yarıyıl)\s*(?<number>\d+)(?!\d|[,.]\d)/giu,
+];
 
 const withoutTrailingPunctuation = (url: string): string => {
   let end = url.length;
@@ -43,12 +48,10 @@ export const answerFacts = (answer: string): AnswerFacts => {
         .matchAll(CREDITS)
         .some((match) => match.groups?.['count'] === String(credits)),
     statesSemester: (semester) =>
-      answer
-        .matchAll(SEMESTER)
-        .some(
-          (match) =>
-            (match.groups?.['before'] ?? match.groups?.['after']) ===
-            String(semester),
-        ),
+      SEMESTERS.some((pattern) =>
+        answer
+          .matchAll(pattern)
+          .some((match) => match.groups?.['number'] === String(semester)),
+      ),
   };
 };

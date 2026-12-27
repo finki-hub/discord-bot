@@ -9,6 +9,9 @@ type ContextCommandNames = { prompt: string; promptPrivate: string };
 // The bot's own language and the shape of the other ones. The data is in
 // Macedonian too, so it needs no `terms`: what the others call the values that
 // come with it, by the value in lower case.
+// 1, 21 and 31, but not 11.
+const SINGULAR = /(?<!1)1$/u;
+
 export const mk = {
   about: {
     botName: 'ФИНКИ Хаб / Дискорд Бот',
@@ -187,7 +190,8 @@ export const mk = {
     decimalSeparator: ',',
     groupSeparator: '.',
     locale: 'mk-MK',
-    prerequisiteCredits: (credits: string) => `${credits} кредити`,
+    prerequisiteCredits: (credits: string) =>
+      `${credits} ${SINGULAR.test(credits) ? 'кредит' : 'кредити'}`,
     recordings: (count: number) => `${count} снимки`,
   },
   labels: {

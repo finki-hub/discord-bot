@@ -23,6 +23,25 @@ describe('the room cards', () => {
     ]);
   });
 
+  test('take no building from the address of a page', () => {
+    const twins = parseWidgets([
+      {
+        rooms: [
+          { building: 'ФИНКИ', name: '200' },
+          { building: 'ТМФ', name: '200' },
+        ],
+        type: 'rooms',
+      },
+    ]);
+
+    expect(
+      selectRooms(twins, 'Room 200. See https://finki.ukim.mk/raspored'),
+    ).toHaveLength(0);
+    expect(selectRooms(twins, 'Room 200 in TMF.')).toMatchObject([
+      { building: 'ТМФ' },
+    ]);
+  });
+
   test('of two rooms with one name, show the one in the building the answer names', () => {
     expect(
       selectRooms(rooms, 'Кабинетот е 224 во ТМФ, на првиот кат.'),
