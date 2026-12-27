@@ -27,17 +27,25 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'staff';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  )
   .addStringOption((option) =>
     option
       .setName('professor')
-      .setDescription('Професор')
+      .setDescription(optionDescriptions.professor)
+      .setDescriptionLocalizations(
+        localizations((t) => t.optionDescriptions.professor),
+      )
       .setRequired(true)
       .setAutocomplete(true),
   )

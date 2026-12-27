@@ -73,7 +73,7 @@ describe('the staff card consultations', () => {
 
   test('link an online consultation and say when stale slots were read', () => {
     const text = textOf({
-      readAt: '12.12. во 21:40',
+      readAt: '2026-12-12T20:40:00Z',
       slots: [
         {
           date: '19-11-2026',

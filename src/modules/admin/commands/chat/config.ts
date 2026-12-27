@@ -36,8 +36,11 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  commandGroupDescriptions,
   commandResponses,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'config';
 
@@ -48,15 +51,24 @@ export const permissions = {
 
 export const data = new SlashCommandBuilder()
   .setName(name)
-  .setDescription('Конфигурација')
+  .setDescription(commandGroupDescriptions.config)
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandGroupDescriptions.config),
+  )
   .addSubcommand((subcommand) =>
     subcommand
       .setName('get')
       .setDescription(commandDescriptions['config get'])
+      .setDescriptionLocalizations(
+        localizations((t) => t.commandDescriptions['config get']),
+      )
       .addStringOption((option) =>
         option
           .setName('key')
-          .setDescription('Клуч на конфигурација')
+          .setDescription(optionDescriptions.configKey)
+          .setDescriptionLocalizations(
+            localizations((t) => t.optionDescriptions.configKey),
+          )
           .setRequired(false)
           .addChoices(...createChatCommandChoices(getConfigKeys())),
       ),
@@ -65,24 +77,36 @@ export const data = new SlashCommandBuilder()
     subcommand
       .setName('set')
       .setDescription(commandDescriptions['config set'])
+      .setDescriptionLocalizations(
+        localizations((t) => t.commandDescriptions['config set']),
+      )
       .addStringOption((option) =>
         option
           .setName('key')
-          .setDescription('Клуч на конфигурација')
+          .setDescription(optionDescriptions.configKey)
+          .setDescriptionLocalizations(
+            localizations((t) => t.optionDescriptions.configKey),
+          )
           .setRequired(true)
           .addChoices(...createChatCommandChoices(getConfigKeys())),
       )
       .addStringOption((option) =>
         option
           .setName('value')
-          .setDescription('Вредност на конфигурација')
+          .setDescription(optionDescriptions.configValue)
+          .setDescriptionLocalizations(
+            localizations((t) => t.optionDescriptions.configValue),
+          )
           .setRequired(true),
       ),
   )
   .addSubcommand((subcommand) =>
     subcommand
       .setName('reload')
-      .setDescription(commandDescriptions['config reload']),
+      .setDescription(commandDescriptions['config reload'])
+      .setDescriptionLocalizations(
+        localizations((t) => t.commandDescriptions['config reload']),
+      ),
   )
   .setContexts(InteractionContextType.Guild)
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
@@ -144,7 +168,11 @@ const handleConfigSet = async (interaction: ChatInputCommandInteraction) => {
   let jsonValue: unknown;
 
   try {
-    jsonValue = JSON.parse(rawValue);
+    // The language is a plain word, so it needs no quotes.
+    jsonValue =
+      key === 'language' && !rawValue.startsWith('"')
+        ? rawValue.trim()
+        : JSON.parse(rawValue);
   } catch (error) {
     logger.error(`Failed setting config\n${String(error)}`, {
       guildId: interaction.guild?.id,

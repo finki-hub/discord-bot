@@ -28,16 +28,53 @@ const WORDS = new Map(
     ['летна', 'летен'],
     ['летни', 'летен'],
     ['летно', 'летен'],
+    // The other languages of the bot, as the choices name the sessions.
+    ['january', 'јануари'],
+    ['janar', 'јануари'],
+    ['ocak', 'јануари'],
+    ['june', 'јуни'],
+    ['qershor', 'јуни'],
+    ['haziran', 'јуни'],
+    ['september', 'септември'],
+    ['shtator', 'септември'],
+    ['eylül', 'септември'],
+    ['winter', 'зимски'],
+    ['dimëror', 'зимски'],
+    ['güz', 'зимски'],
+    ['summer', 'летен'],
+    ['veror', 'летен'],
+    ['bahar', 'летен'],
+    ['first', 'прв'],
+    ['parë', 'прв'],
+    ['birinci', 'прв'],
+    ['second', 'втор'],
+    ['dytë', 'втор'],
+    ['ikinci', 'втор'],
+    ['midterm', 'колоквиум'],
+    ['kolokuiumi', 'колоквиум'],
   ].map(([typed = '', used = '']) => [normalize(typed), used]),
 );
 
 // Every session is one, so they tell nothing apart.
-const FILLERS = ['испит', 'испитна', 'распоред', 'рок', 'сесија'].map((word) =>
-  normalize(word),
-);
+const FILLERS = [
+  'испит',
+  'испитна',
+  'распоред',
+  'рок',
+  'сесија',
+  'exam',
+  'session',
+  'afati',
+  'ara',
+  'sınav',
+].map((word) => normalize(word));
+
+// The article of "kolokuiumi i dytë", which is not the "i" of "колоквиум I".
+const ALBANIAN_ARTICLE = /(?<!\S)i\s+(?=dyt|par)/giu;
 
 const toWords = (text: string) =>
   text
+    .replaceAll(ALBANIAN_ARTICLE, '')
     .split(WHITESPACE)
     .map((word) => WORDS.get(normalize(word)) ?? word)
     .filter((word) =>

@@ -351,27 +351,27 @@ const channels = await getConfigProperty("channels", guildId);
 
 ## Translations (`src/translations/`)
 
-The **translations** layer contains all user-facing strings, organized by feature area:
+The **translations** layer contains all user-facing strings in Macedonian, English, Albanian and Turkish:
 
-| File            | Content                         |
-| --------------- | ------------------------------- |
-| `about.ts`      | About/info messages             |
-| `api.ts`        | API-related messages            |
-| `commands.ts`   | Command descriptions and errors |
-| `components.ts` | Component labels                |
-| `emojis.ts`     | Emoji definitions               |
-| `errors.ts`     | Error messages                  |
-| `labels.ts`     | General UI labels               |
-| `pagination.ts` | Pagination text                 |
-| `tickets.ts`    | Ticketing system messages       |
+| File                           | Content                                                       |
+| ------------------------------ | ------------------------------------------------------------- |
+| `locales/{mk,en,sq,tr}.ts`     | Every string of a language; `mk` sets the shape of the others |
+| `language.ts`                  | The languages, and the one the current work runs in           |
+| `dictionaries.ts`              | Reading strings, data terms and command localizations         |
+| `about.ts`, `commands.ts`, ... | The strings by feature area, in the current language          |
+| `api.ts`, `errors.ts`          | English messages for the logs                                 |
+
+The events and the ticket maintenance run their work with `runInGuildLanguage` (`src/configuration/bot/language.ts`), which reads the server's `language` and keeps it for everything that work awaits. The strings are read in that language each time they are used.
 
 ### Usage
 
 ```typescript
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 // Use in command definitions
-.setDescription(commandDescriptions['help'])
+.setDescription(commandDescriptions.help)
+.setDescriptionLocalizations(localizations((t) => t.commandDescriptions.help))
 
 // Use in error responses
 await interaction.reply({ content: commandErrors.commandNoPermission });
@@ -379,10 +379,11 @@ await interaction.reply({ content: commandErrors.commandNoPermission });
 
 ### Best Practices
 
-- Keep strings **short and reusable**
-- Group related strings in **objects** (e.g., `commandErrors.notFound`, `commandErrors.noPermission`)
-- Use **functions** for dynamic strings: `welcomeMessage: (name: string) => \`Welcome, ${name}!\``
-- Consider adding **string keys** that match translation systems if i18n is planned
+- Add a string to `mk.ts` first; the type check then asks for it in the other languages
+- Never store a string in a constant while a module loads: it would stay in Macedonian
+- Give every command and option its `localizations`, which a test checks
+- Show values from the data through `translateTerm`, and courses through `src/modules/course/utils/names.ts`
+- Keep the ticket markers and footers in `src/modules/ticket/utils/constants.ts` stable: open tickets are recognized by them
 
 ---
 

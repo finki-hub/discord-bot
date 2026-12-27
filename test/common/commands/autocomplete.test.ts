@@ -115,3 +115,23 @@ test('keeps the order of equally good choices', () => {
     ).map(({ name }) => name),
   ).toEqual(names);
 });
+
+test('shows a label for each value, and the value when labels repeat', () => {
+  const labels: Record<string, string> = { а: 'Same', б: 'Same', в: 'Other' };
+
+  expect(
+    createAutocompleteOptions(
+      [
+        ['а', 'а'],
+        ['б', 'б'],
+        ['в', 'в'],
+      ],
+      '',
+      (value) => labels[value] ?? value,
+    ),
+  ).toEqual([
+    { name: 'Same', value: 'а' },
+    { name: 'Same (б)', value: 'б' },
+    { name: 'Other', value: 'в' },
+  ]);
+});

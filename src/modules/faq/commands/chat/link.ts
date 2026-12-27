@@ -22,17 +22,25 @@ import {
   commandDescriptions,
   commandErrorFunctions,
   commandErrors,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'link';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  )
   .addStringOption((option) =>
     option
       .setName('link')
-      .setDescription('Линк')
+      .setDescription(optionDescriptions.link)
+      .setDescriptionLocalizations(
+        localizations((t) => t.optionDescriptions.link),
+      )
       .setRequired(true)
       .setAutocomplete(true),
   )

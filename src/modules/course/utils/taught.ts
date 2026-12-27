@@ -2,6 +2,7 @@ import { extractParticipants } from '../components/utils.js';
 import { ACCREDITATION_YEARS } from '../constants.js';
 import { type Course } from '../schemas/Course.js';
 import { getCourses } from './data.js';
+import { courseDisplayName } from './names.js';
 
 const isActive = (course: Course) =>
   ACCREDITATION_YEARS.some((year) => course[`${year}-available`]);
@@ -19,7 +20,7 @@ export const getCoursesTaughtBy = (staffName: string): string[] =>
     )
     .map((course) => ({
       enrolled: extractParticipants(course)[0]?.count ?? 0,
-      name: course.name,
+      name: courseDisplayName(course),
     }))
     .toSorted((a, b) => b.enrolled - a.enrolled)
     .map(({ name }) => name);

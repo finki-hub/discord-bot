@@ -8,12 +8,22 @@ import {
 import { getTicketCloseButtonId } from '../components/components.js';
 import {
   TICKET_REQUEST_FOOTER,
-  TICKET_REQUEST_MARKER,
+  TICKET_REQUEST_MARKERS,
   TICKET_START_LOOKBACK_LIMIT,
 } from './constants.js';
 
 const OWNER_REGEX = /^ <@(?<owner>\d+)>/u;
 const ROLE_REGEX = /<@&(?<role>\d+)>/gu;
+
+// Where the last header marker of any language ends, since a server can change its
+// language while a ticket is open, or null without one.
+const ticketMarkerEnd = (content: string): null | number => {
+  const ends = Object.values(TICKET_REQUEST_MARKERS)
+    .filter((marker) => content.includes(marker))
+    .map((marker) => content.lastIndexOf(marker) + marker.length);
+
+  return ends.length === 0 ? null : Math.max(...ends);
+};
 
 export const isHumanMessage = (message: Message): boolean =>
   !message.author.bot && !message.system;
@@ -43,7 +53,7 @@ export const hasTicketCloseButton = (
 // drop them, and an unrecognized ticket is deleted as abandoned.
 export const isTicketRequest = (message: Message): boolean =>
   message.author.bot &&
-  (message.content.includes(TICKET_REQUEST_MARKER) ||
+  (ticketMarkerEnd(message.content) !== null ||
     hasTicketCloseButton(message, getTicketCloseButtonId(message.channelId)) ||
     message.embeds.some(
       (embed) => embed.footer?.text === TICKET_REQUEST_FOOTER,
@@ -94,13 +104,13 @@ const readTicketHeader = (thread: AnyThreadChannel, earliest: Message[]) => {
       ? earliest.slice(0, index).find((message) => isTicketRequest(message))
       : request;
   const content = header?.content ?? '';
-  const marker = content.lastIndexOf(TICKET_REQUEST_MARKER);
+  const markerEnd = ticketMarkerEnd(content);
 
-  if (marker === -1) {
+  if (markerEnd === null) {
     return null;
   }
 
-  const text = content.slice(marker + TICKET_REQUEST_MARKER.length);
+  const text = content.slice(markerEnd);
 
   return {
     ownerId: OWNER_REGEX.exec(text)?.groups?.['owner'],

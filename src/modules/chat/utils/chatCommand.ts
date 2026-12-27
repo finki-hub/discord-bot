@@ -9,7 +9,9 @@ import { getConfigProperty } from '@/configuration/bot/index.js';
 import {
   commandDescriptions,
   commandResponses,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 import { MAX_TURN_LENGTH, SendPromptOptionsSchema } from '../schemas/Chat.js';
 import { interactionDiscordContext } from './discordContext.js';
@@ -29,10 +31,16 @@ export const getCommonCommand = (
   const data = new SlashCommandBuilder()
     .setName(name)
     .setDescription(commandDescriptions[name])
+    .setDescriptionLocalizations(
+      localizations((t) => t.commandDescriptions[name]),
+    )
     .addStringOption((option) =>
       option
         .setName('prompt')
-        .setDescription('Прашање')
+        .setDescription(optionDescriptions.question)
+        .setDescriptionLocalizations(
+          localizations((t) => t.optionDescriptions.question),
+        )
         .setRequired(true)
         .setMaxLength(MAX_TURN_LENGTH),
     );
@@ -41,7 +49,10 @@ export const getCommonCommand = (
     data.addBooleanOption((option) =>
       option
         .setName('private')
-        .setDescription('Прикажи го одговорот само тебе')
+        .setDescription(optionDescriptions.private)
+        .setDescriptionLocalizations(
+          localizations((t) => t.optionDescriptions.private),
+        )
         .setRequired(false),
     );
   }
@@ -50,8 +61,9 @@ export const getCommonCommand = (
     data.addBooleanOption((option) =>
       option
         .setName('reasoning')
-        .setDescription(
-          'Овозможи размислување пред одговор (ако моделот поддржува)',
+        .setDescription(optionDescriptions.reasoning)
+        .setDescriptionLocalizations(
+          localizations((t) => t.optionDescriptions.reasoning),
         )
         .setRequired(false),
     );

@@ -25,7 +25,7 @@ import { commandErrors, commandResponses } from '@/translations/commands.js';
 import { MAX_TURN_LENGTH, type SendPromptOptions } from '../schemas/Chat.js';
 import { answerCards, showCards, skopjeNow } from './cards.js';
 import {
-  LLM_ERRORS,
+  llmErrorMessage,
   localizeStreamEvent,
   PRIVATE_STREAM_ERROR_CODES,
   TRANSIENT_LLM_ERRORS,
@@ -321,8 +321,7 @@ export const handlePromptWithStreaming = async (
       });
     }
 
-    const errorMessage =
-      LLM_ERRORS[error.message] ?? commandErrors.unknownChatError;
+    const errorMessage = llmErrorMessage(error.message);
     // A failure after admission can still be stored; credential and quota denials cannot.
     noticePending = !EPHEMERAL_ERROR_CODES.has(error.message);
 

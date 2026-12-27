@@ -2,6 +2,7 @@ import { type ClientEvents, Events, type Message } from 'discord.js';
 
 import { logger } from '@/common/logger/index.js';
 import { getCrosspostingProperty } from '@/configuration/bot/index.js';
+import { runInGuildLanguage } from '@/configuration/bot/language.js';
 import { handleChatMessage } from '@/modules/chat/utils/reply.js';
 import { handleTicketMessage } from '@/modules/ticket/utils/tickets.js';
 
@@ -42,9 +43,11 @@ const crosspost = async (message: Message) => {
 };
 
 export const execute = async (...[message]: ClientEvents[typeof name]) => {
-  await Promise.all([
-    crosspost(message),
-    handleChatMessage(message),
-    handleTicketMessage(message),
-  ]);
+  await runInGuildLanguage(message.guild?.id, () =>
+    Promise.all([
+      crosspost(message),
+      handleChatMessage(message),
+      handleTicketMessage(message),
+    ]),
+  );
 };

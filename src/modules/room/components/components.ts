@@ -14,6 +14,7 @@ import {
   sectionDivider,
 } from '@/common/components/card.js';
 import { type Staff } from '@/modules/staff/schemas/Staff.js';
+import { translateTerm } from '@/translations/dictionaries.js';
 import { labels } from '@/translations/labels.js';
 
 import { type Room } from '../schemas/Room.js';
@@ -38,7 +39,7 @@ export const getRoomComponent = (
 
   // Rooms in different buildings share names, so the title says which one.
   const facts = [
-    type,
+    translateTerm(type),
     floor === undefined ? '' : floorText(floor),
     capacity === undefined ? '' : `${capacity} ${labels.seats}`,
   ].filter((fact) => fact.length > 0);

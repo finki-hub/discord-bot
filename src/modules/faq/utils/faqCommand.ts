@@ -21,7 +21,9 @@ import {
   commandErrorFunctions,
   commandErrors,
   commandResponseFunctions,
+  optionDescriptions,
 } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 import {
   getQuestionComponent,
@@ -35,10 +37,16 @@ export const getCommonCommand = (name: keyof typeof commandDescriptions) => ({
   data: new SlashCommandBuilder()
     .setName(name)
     .setDescription(commandDescriptions[name])
+    .setDescriptionLocalizations(
+      localizations((t) => t.commandDescriptions[name]),
+    )
     .addStringOption((option) =>
       option
         .setName('question')
-        .setDescription('Прашање')
+        .setDescription(optionDescriptions.question)
+        .setDescriptionLocalizations(
+          localizations((t) => t.optionDescriptions.question),
+        )
         .setRequired(true)
         .setAutocomplete(true),
     )

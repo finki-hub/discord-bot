@@ -37,6 +37,11 @@ import {
 } from '../constants.js';
 import { type Course } from '../schemas/Course.js';
 import {
+  courseDisplayName,
+  translateCourseName,
+  translateCourseText,
+} from '../utils/names.js';
+import {
   extractParticipants,
   getRetiredStaff,
   linkStaff,
@@ -148,7 +153,7 @@ export const programLines = (course: Course, year: AccreditationYear) => {
     const text =
       programSemester === undefined || programSemester === semester
         ? abbreviation
-        : `${abbreviation} (сем. ${programSemester})`;
+        : `${abbreviation} (${labels.semesterShort} ${programSemester})`;
 
     if (state.startsWith('задолжителен')) {
       mandatory.push(text);
@@ -195,14 +200,16 @@ const addCurriculumSection = (
 
   addAccreditationSection(containerBuilder, year, {
     lines: [
-      ...(name === undefined || name === course.name
+      ...(name === undefined ||
+      name === course.name ||
+      translateCourseName(name) === courseDisplayName(course)
         ? []
-        : [`**${labels.name}:** ${name}`]),
+        : [`**${labels.name}:** ${translateCourseName(name)}`]),
       ...(facts.length > 0 ? [facts.join(FACT_SEPARATOR)] : []),
       ...programLines(course, year),
       ...(prerequisite === undefined
         ? []
-        : [`**${labels.prerequisite}:** ${prerequisite}`]),
+        : [`**${labels.prerequisite}:** ${translateCourseText(prerequisite)}`]),
     ],
     status: availabilityLine(course, year),
     subjectCode: code,
@@ -280,10 +287,16 @@ const addAccreditationSections = (
   }
 };
 
-const CYCLE_LABELS: Record<string, string> = {
-  first: labels.firstCycle,
-  second: labels.secondCycle,
-  third: labels.thirdCycle,
+// A course without a cycle is an undergraduate one.
+const cycleLabel = (cycle: unknown) => {
+  switch (cycle) {
+    case 'second':
+      return labels.secondCycle;
+    case 'third':
+      return labels.thirdCycle;
+    default:
+      return labels.firstCycle;
+  }
 };
 
 // The most courses "Предуслов за" names before "+N".
@@ -418,24 +431,25 @@ const buildCourseCard = (
 ) => {
   const containerBuilder = createCard();
 
-  // The English name and the abbreviation, when courses.json gives them,
-  // go under the name in small text.
-  const subtitle = [course['name-en'], course['abbreviation']]
+  // The course's name in the other language and the abbreviation, when
+  // courses.json gives them, go under the name in small text.
+  const title = courseDisplayName(course);
+  const subtitle = [
+    title === course.name ? course['name-en'] : course.name,
+    course['abbreviation'],
+  ]
     .filter((text) => typeof text === 'string' && text.length > 0)
     .join(FACT_SEPARATOR);
 
   containerBuilder.addTextDisplayComponents((textDisplay) =>
     textDisplay.setContent(
       [
-        heading(course.name, HeadingLevel.Two),
+        heading(title, HeadingLevel.Two),
         ...(subtitle.length > 0 ? [subtext(subtitle)] : []),
       ].join('\n'),
     ),
   );
 
-  // A course without a cycle is an undergraduate one.
-  const cycleKey = typeof course['cycle'] === 'string' ? course['cycle'] : '';
-  const cycle = CYCLE_LABELS[cycleKey] ?? labels.firstCycle;
   const channels =
     extras.channels && extras.channels.length > 0
       ? [`**${labels.channel}:** ${extras.channels.join(' ')}`]
@@ -443,7 +457,9 @@ const buildCourseCard = (
 
   containerBuilder.addTextDisplayComponents((textDisplay) =>
     textDisplay.setContent(
-      [`**${labels.cycle}:** ${cycle}`, ...channels].join('\n'),
+      [`**${labels.cycle}:** ${cycleLabel(course['cycle'])}`, ...channels].join(
+        '\n',
+      ),
     ),
   );
 

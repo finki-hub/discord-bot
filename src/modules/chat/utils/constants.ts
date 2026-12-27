@@ -14,18 +14,27 @@ export const CHAT_STREAM_IDLE_TIMEOUT_MS = 120_000;
 
 // API stream error codes get their own wording: `interrupted` follows a partial
 // answer that stays visible, so a generic "sending failed" would mislead.
-export const LLM_ERRORS: Record<string, string> = {
-  agent_error: commandErrors.agentError,
-  credential_required: commandErrors.credentialRequired,
-  free_tier_unavailable: commandErrors.freeTierUnavailable,
-  interrupted: commandErrors.answerInterrupted,
-  LLM_DISABLED: commandErrors.llmDisabled,
-  LLM_NOT_READY: commandErrors.llmNotReady,
-  LLM_TIMEOUT: commandErrors.llmTimeout,
-  LLM_UNAVAILABLE: commandErrors.llmUnavailable,
-  no_answer: commandErrors.noAnswer,
-  sponsored_request_in_progress: commandErrors.sponsoredRequestInProgress,
-} as const;
+const LLM_ERRORS: Readonly<Record<string, keyof typeof commandErrors>> = {
+  agent_error: 'agentError',
+  credential_required: 'credentialRequired',
+  free_tier_unavailable: 'freeTierUnavailable',
+  interrupted: 'answerInterrupted',
+  LLM_DISABLED: 'llmDisabled',
+  LLM_NOT_READY: 'llmNotReady',
+  LLM_TIMEOUT: 'llmTimeout',
+  LLM_UNAVAILABLE: 'llmUnavailable',
+  no_answer: 'noAnswer',
+  sponsored_request_in_progress: 'sponsoredRequestInProgress',
+};
+
+// Whether the code has a wording of its own.
+export const isLlmError = (code: string): boolean =>
+  Object.hasOwn(LLM_ERRORS, code);
+
+export const llmErrorMessage = (code: string): string =>
+  commandErrors[
+    (isLlmError(code) ? LLM_ERRORS[code] : undefined) ?? 'unknownChatError'
+  ];
 
 // Expected transport failures: log them as warnings, not captured exceptions.
 export const TRANSIENT_LLM_ERRORS: ReadonlySet<string> = new Set([
@@ -52,7 +61,7 @@ export const localizeStreamEvent = (event: StreamEvent): StreamEvent => {
       const message =
         event.code === 'free_quota_exhausted'
           ? commandErrorFunctions.freeQuotaExhausted(event.resets_at)
-          : (LLM_ERRORS[event.code] ?? commandErrors.unknownChatError);
+          : llmErrorMessage(event.code);
 
       return { ...event, message };
     }

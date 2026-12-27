@@ -1,6 +1,6 @@
 import { recordResult } from '@/common/services/interactionResult.js';
 
-import { LLM_ERRORS, PRIVATE_STREAM_ERROR_CODES } from './constants.js';
+import { isLlmError, PRIVATE_STREAM_ERROR_CODES } from './constants.js';
 
 const UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
   'free_tier_unavailable',
@@ -22,7 +22,7 @@ const outcomeOf = (code: string) => {
 export const recordChatFailure = (interaction: object, code: string) => {
   recordResult(interaction, {
     errorType:
-      Object.hasOwn(LLM_ERRORS, code) || PRIVATE_STREAM_ERROR_CODES.has(code)
+      isLlmError(code) || PRIVATE_STREAM_ERROR_CODES.has(code)
         ? code
         : 'unknown',
     outcome: outcomeOf(code),

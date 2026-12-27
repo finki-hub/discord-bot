@@ -9,12 +9,16 @@ import { safeEphemeralReplyToInteraction } from '@/common/utils/messages.js';
 import { getLinks } from '@/modules/faq/utils/api.js';
 import { getListLinksComponent } from '@/modules/list/components/components.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'links';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
-  .setDescription(commandDescriptions[name]);
+  .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  );
 
 export const execute = async (interaction: ChatInputCommandInteraction) => {
   const links = await getLinks();

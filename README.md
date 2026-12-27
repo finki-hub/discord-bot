@@ -9,6 +9,7 @@ Discord bot for the [`FINKI Hub`](https://discord.gg/finki-studenti-810997107376
 - Answers to anyone's message from its right-click menu, under Apps: "Одговори со ФИНКИ Хаб" replies publicly, "Одговори ми приватно" only to you
 - Reply and thread-based chat continuation for LLM conversations
 - Per-guild configuration stored in `config/bot.json`, editable with `/config` commands
+- Macedonian, English, Albanian and Turkish, chosen for each server with `/config set`
 - Crossposting for configured announcement channels
 - Ticket workflows with an admin-only `/tickets` panel, configurable ticket types, first-user-message routing, and scheduled cleanup of abandoned or inactive ticket threads
 - Optional PostHog analytics with hashed Discord user IDs: which command ran, how it went and which course, room, session, question or link it showed, never what the user typed
@@ -90,6 +91,7 @@ The bot configuration is stored in `config/bot.json`. This file uses a multi-gui
     "crossposting": { ... },
     "errorWebhook": "https://...",
     "feedback": { ... },
+    "language": "mk",
     "models": { ... },
     "roles": { ... },
     "ticketing": { ... }
@@ -99,6 +101,10 @@ The bot configuration is stored in `config/bot.json`. This file uses a multi-gui
 ```
 
 When the bot joins a new guild, it automatically initializes a default configuration for that guild. You can use `/config get` and `/config set` to view and modify the configuration, and `/config reload` to reload both the configuration and all data from the data storage. Runtime state is otherwise kept in Discord or memory; the bot does not require a database.
+
+`language` is the language the bot answers in on that server: `mk` (Macedonian, the default), `en`, `sq` or `tr`, as in `/config set key:language value:en`. Direct messages are always in Macedonian. In every language but Macedonian, courses go by their official English names. Names of people and rooms, FAQs, links and announcements stay as they are in the data, and the agent answers in the language of the question.
+
+Discord shows the descriptions of the commands, and the names in the right-click menu, in the language of each user's own client, whatever the server's language is: English and Turkish clients get those, and all others Macedonian. Discord has no Macedonian or Albanian.
 
 The bot records the hash of the last registered application command set in `config/command-registration.json` and skips re-registering unchanged commands on startup. Delete that file to force registration on the next start.
 

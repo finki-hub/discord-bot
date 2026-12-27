@@ -23,6 +23,7 @@ import { ticketMessageFunctions } from '@/translations/tickets.js';
 import { receivedComponent } from './receivedComponent.js';
 
 vi.mock('@/configuration/bot/index.js', () => ({
+  getConfigProperty: async () => 'mk',
   getChannelsProperty: async () => 'tickets-channel',
   getTicketingProperty: async () => [
     { id: 'support', name: 'Поддршка', roles: ['9'] },

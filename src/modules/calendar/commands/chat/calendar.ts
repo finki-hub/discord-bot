@@ -11,12 +11,16 @@ import { allowedMentions } from '@/common/utils/messages.js';
 import { getCalendarComponent } from '@/modules/calendar/components/components.js';
 import { getCalendar } from '@/modules/calendar/utils/data.js';
 import { commandDescriptions, commandErrors } from '@/translations/commands.js';
+import { localizations } from '@/translations/dictionaries.js';
 
 export const name = 'calendar';
 
 export const data = new SlashCommandBuilder()
   .setName(name)
   .setDescription(commandDescriptions[name])
+  .setDescriptionLocalizations(
+    localizations((t) => t.commandDescriptions[name]),
+  )
   .addUserOption(userOption);
 
 export const execute = async (interaction: ChatInputCommandInteraction) => {
