@@ -283,6 +283,7 @@ describe('answers in other languages', () => {
       'late-exam-registration/',
     ],
     ['IKSA, 750 den. bir kez ödenir.', 'iksa/'],
+    ['Tuition for foreign students is €2,000 per 60 ECTS.', ''],
     ['Geç sınav kayıt cezası 1.000 denardır.', 'late-exam-registration/'],
     [
       "Participation for master's students is 6,150 denars for 30 credits.",

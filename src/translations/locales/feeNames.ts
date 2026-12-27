@@ -198,7 +198,6 @@ const ALSO_CALLED: Readonly<Record<string, readonly string[]>> = {
     'Regjistrim i vonuar i provimit',
   ],
   Индекс: ['Index', 'Indeks'],
-  Партиципација: ['Tuition'],
 };
 
 const IN_BRACKETS = / \([^)]*\)$/u;
