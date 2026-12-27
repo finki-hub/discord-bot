@@ -5,8 +5,12 @@
 import { z } from 'zod';
 
 import { meetingLink, readAt } from '@/common/utils/meetingLink.js';
+import { feeNames } from '@/translations/locales/feeNames.js';
 
+import { amountText } from './amountText.js';
+import { answerDates, dayMentions } from './answerDates.js';
 import { answerFacts } from './answerFacts.js';
+import { wordPattern } from './wordPattern.js';
 
 const WEEKDAYS = [
   'Понеделник',
@@ -186,6 +190,8 @@ const ExamSchema = z.object({
   buildings: NAMES,
   // The names of its courses, when the title is not just the one name.
   courses: NAMES,
+  // The English names of its courses.
+  coursesEn: NAMES,
   date: DATE,
   ends: TIME.optional().catch(undefined),
   rooms: TEXT,
@@ -260,12 +266,19 @@ export type ConsultationSlot = z.infer<typeof SlotSchema>;
 export type Course = z.infer<typeof CourseSchema>;
 export type Exam = z.infer<typeof ExamSchema>;
 export type ExamSession = z.infer<typeof ExamSessionSchema>;
-export type PaymentCard = z.infer<typeof PaymentSchema> & {
+export type PaymentCard = Omit<z.infer<typeof PaymentSchema>, 'variants'> & {
   // The labels of the variants the answer talks about.
   named: readonly string[];
   // The page that fills in the order, on the variant when only one is meant.
   orderUrl: string;
   payee: string;
+  variants?: PaymentVariant[] | undefined;
+};
+export type PaymentVariant = NonNullable<
+  z.infer<typeof PaymentSchema>['variants']
+>[number] & {
+  // The credits its amount is worked out for.
+  credits?: number;
 };
 export type Person = {
   name: string;
@@ -402,10 +415,13 @@ const surnamesOf = (name: string): string[] =>
 const LATIN: Readonly<Record<string, string>> = {
   ć: 'kj',
   č: 'ch',
+  ç: 'ch',
   đ: 'gj',
+  ë: 'e',
   ǵ: 'gj',
   ḱ: 'kj',
   š: 'sh',
+  ş: 'sh',
   ž: 'zh',
   а: 'a',
   б: 'b',
@@ -440,7 +456,8 @@ const LATIN: Readonly<Record<string, string>> = {
   ш: 'sh',
 };
 
-// Macedonian Cyrillic in the plain Latin spelling of "Joksimoski".
+// Macedonian Cyrillic in the plain Latin spelling of "Joksimoski", and Albanian and
+// Turkish letters without their marks.
 const toLatin = (value: string): string =>
   Array.from(value.toLocaleLowerCase('mk'), (char) => LATIN[char] ?? char).join(
     '',
@@ -576,6 +593,40 @@ export const selectPeople = (
   return byIndex(found, 2);
 };
 
+// Rooms with a name of their own, as answers in the other languages call them.
+const ROOM_NAMES: Readonly<Record<string, readonly string[]>> = {
+  Амфитеатар: [
+    'amphitheatre',
+    'amphitheater',
+    'amfiteatri',
+    'amfiteatër',
+    'amfi',
+  ],
+  Деканат: ["dean's office", 'dekanati', 'dekanat', 'dekanlık'],
+  Конференциска: [
+    'conference room',
+    'salla e konferencave',
+    'konferans salonu',
+  ],
+  'Студентска Служба': [
+    'student services',
+    'student affairs',
+    'shërbimi studentor',
+    'shërbimi i studentëve',
+    'öğrenci işleri',
+  ],
+};
+
+// Where the answer writes the name, in Cyrillic ("Б3.2") or Latin ("B3.2").
+const latinIndex = (answer: string, name: string): number =>
+  firstOf([wordIndex(answer, name), wordIndex(toLatin(answer), toLatin(name))]);
+
+const roomIndex = (answer: string, name: string): number =>
+  firstOf([
+    latinIndex(answer, name),
+    ...(ROOM_NAMES[name] ?? []).map((other) => wordIndex(answer, other)),
+  ]);
+
 // Two rooms share a name in different buildings (224 in МФ and in ТМФ): the
 // answer then has to name the building too, or no card is shown, so the card
 // never contradicts the answer.
@@ -588,8 +639,8 @@ const roomOfAnswer = (
   }
 
   const named = candidates.filter(
-    (room) =>
-      room.building !== undefined && wordIndex(answer, room.building) !== -1,
+    ({ building }) =>
+      building !== undefined && latinIndex(answer, building) !== -1,
   );
   return named.length === 1 ? named[0] : undefined;
 };
@@ -622,7 +673,7 @@ export const selectRooms = (
 
   for (const rooms of byName.values()) {
     const candidates = rooms.values().toArray();
-    const index = wordIndex(answer, candidates[0]?.name ?? '');
+    const index = roomIndex(answer, candidates[0]?.name ?? '');
     const room = index === -1 ? undefined : roomOfAnswer(candidates, answer);
 
     if (room !== undefined) {
@@ -672,6 +723,7 @@ export const selectCourses = (
   return byIndex(found, 2);
 };
 
+const PAYMENT_PAGE = /https?:\/\/payments\.finki-hub\.com\S*/gu;
 const STEM_LENGTH = 5;
 const MIN_NAME_WORD = 3;
 // "Индекс-продолжение" is two words, "Е-УКИМ" one.
@@ -691,9 +743,16 @@ const wordStartIndex = (haystack: string, stem: string): number => {
   return -1;
 };
 
+const COMBINING_DOT = '\u{307}';
+// What a Turkish "İ" turns into in lower case.
+const DOTTED_I = `i${COMBINING_DOT}`;
+
 // Lower case, with "двегодишни" spelled as the labels do, "двогодишни".
 const nameText = (value: string): string =>
-  value.toLocaleLowerCase('mk').replaceAll('двегодишн', 'двогодишн');
+  value
+    .toLocaleLowerCase('mk')
+    .replaceAll('двегодишн', 'двогодишн')
+    .replaceAll(DOTTED_I, 'i');
 
 // Where the answer names the fee, its words inflected as they may be:
 // "мирувањето на студиите" names "Мирување на студиите". Every word of three
@@ -701,6 +760,7 @@ const nameText = (value: string): string =>
 const paymentNameIndex = (answer: string, name: string): number => {
   const haystack = nameText(answer);
   const indexes = nameText(name)
+    .replaceAll(':', '')
     .split(NAME_BREAK)
     .filter((word) => word.length >= MIN_NAME_WORD)
     .map((word) => wordStartIndex(haystack, word.slice(0, STEM_LENGTH)));
@@ -732,12 +792,36 @@ const SENTENCE =
 // Not "оцена", "причина" or "платформа".
 const MONEY =
   /(?<!\p{Letter})(?:денар|(?:на|у)?пла[тќ](?!ф)|чин[аи]|цен[аи]|такс|трошо)/iu;
+const OTHER_MONEY = wordPattern([
+  // English
+  'cost',
+  String.raw`fees?(?!\p{Letter})`,
+  'paid',
+  'pay',
+  'price',
+  // Albanian
+  'çmim',
+  'kushto',
+  'pages',
+  'pagu',
+  'taks',
+  // Turkish
+  'fiyat',
+  'harç',
+  'öde',
+  'tutar',
+  'ücret',
+]);
 const NUMBER_CELL = /\|[\s*]*\d/u;
 
 const isAboutMoney = (sentence: string): boolean =>
   MONEY.test(sentence) ||
+  OTHER_MONEY.test(sentence) ||
   NUMBER_CELL.test(sentence) ||
   sentence.match(PRICES) !== null;
+
+// The other languages' "and" and "or" are a slash by now.
+const NAME_AND = / [и/] /u;
 
 // "Електронско запишување и заверување на семестар" goes by its first part too,
 // where the same sentence gives its price.
@@ -746,7 +830,7 @@ const shortNameIndex = (
   name: string,
   amount: number | undefined,
 ): number => {
-  const [short, rest] = name.split(' и ', 2);
+  const [short, rest] = name.split(NAME_AND, 2);
 
   return short !== undefined &&
     rest !== undefined &&
@@ -760,7 +844,7 @@ const shortNameIndex = (
 // "диплома" and "други документи" are not "Документи по дипломирање". A fee of
 // one word and a set price, as "Индекс", is an everyday word unless its sentence
 // is about money or the next one gives its price.
-const feeIndex = (
+const oneNameIndex = (
   answer: string,
   name: string,
   amount: number | undefined,
@@ -788,14 +872,50 @@ const feeIndex = (
     : -1;
 };
 
+// The first of the fee's names in the answer, in any of the site's languages.
+const feeIndex = (
+  answer: string,
+  name: string,
+  amount: number | undefined,
+): number => {
+  const found = feeNames(name)
+    .map((candidate) => oneNameIndex(answer, amountText(candidate), amount))
+    .filter((index) => index !== -1);
+
+  return found.length === 0 ? -1 : Math.min(...found);
+};
+
+// Any mention of the fee "Мирување на студиите" also names its variant
+// "Мирување".
+const isInTitle = (title: string, label: string): boolean =>
+  feeNames(title).some((name) =>
+    feeNames(label).some((part) => paymentNameIndex(name, part) !== -1),
+  );
+
 // Studies whose participation depends on the credits: the order must not open on
 // the price of the others when the answer covers these too.
-const PER_CREDIT = /(?<!\p{Letter})(?:квот|кофинанс|стручни)/iu;
+const PER_CREDIT = wordPattern([
+  'квот',
+  'кофинанс',
+  'стручни',
+  // English
+  'co-?financ',
+  'professional stud',
+  'quota',
+  // Albanian
+  'bashkëfinanc',
+  'kuot',
+  'studime(?:t|ve)? profes',
+  // Turkish
+  'eş finans',
+  'kontenjan',
+  'meslek',
+  'ortak finans',
+]);
 
 // The variants the answer means, by name or by price, and the page to open. It
 // opens on a variant only when no other one can be meant: a wrong fee filled in
-// is worse than one left to choose. Any mention of the fee "Мирување на
-// студиите" also names its variant "Мирување".
+// is worse than one left to choose.
 const namedVariants = (
   { title, url, variants = [] }: z.infer<typeof PaymentSchema>,
   answer: string,
@@ -809,7 +929,7 @@ const namedVariants = (
     only !== undefined &&
     others.length === 0 &&
     feeIndex(answer, only.label, only.amount) !== -1 &&
-    paymentNameIndex(title, only.label) === -1 &&
+    !isInTitle(title, only.label) &&
     !(only.label.startsWith(`${title}: `) && PER_CREDIT.test(answer));
 
   return {
@@ -849,10 +969,31 @@ const withShownVariants = (
 // "30 кредити", and every number of "30 или 36 кредити" and "21–35 ЕКТС".
 const CREDITS =
   /(?<![\d.,])(?<counts>\d{1,3}(?:[\s*]*(?:[,/и–-]|или|до)[\s*]*\d{1,3})*)[\s*]*(?:ектс|ects|кредит)/giu;
-const MASTERS = /магист|едногодишн|двогодишн/u;
+const MASTERS =
+  /магист|едногодишн|двогодишн|master|yüksek lisans|one-year|two-year|njëvjeçar|dyvjeçar/u;
 
-const creditWord = (count: number): string =>
-  count % 10 === 1 && count % 100 !== 11 ? 'кредит' : 'кредити';
+// What starts the name of each kind of study.
+const KIND_STEMS: Readonly<Record<string, readonly string[]>> = {
+  'Државна квота': ['држав', 'state', 'shtet', 'devlet'],
+  Кофинансирање: [
+    'кофин',
+    'cofin',
+    'co-fin',
+    'bashkëfin',
+    'eş finans',
+    'ortak finans',
+  ],
+  'Стручни студии за програмирање': [
+    'струч',
+    'professional stud',
+    'studimet profes',
+    'studimeve profes',
+    'meslek',
+  ],
+};
+
+const kindStems = (label: string): readonly string[] =>
+  KIND_STEMS[label] ?? [nameText(label).slice(0, STEM_LENGTH)];
 
 // The kind of study and credits whose participation the answer works out, as a
 // variant that opens the order on both. Only when the answer covers one kind of
@@ -860,16 +1001,15 @@ const creditWord = (count: number): string =>
 const creditVariant = (
   { creditPrices = [] }: z.infer<typeof PaymentSchema>,
   answer: string,
-): NonNullable<PaymentCard['variants']>[number] | undefined => {
+): PaymentVariant | undefined => {
   const content = nameText(answer);
 
   if (MASTERS.test(content)) {
     return undefined;
   }
 
-  const [kind, ...otherKinds] = creditPrices.filter(
-    ({ label }) =>
-      wordStartIndex(content, nameText(label).slice(0, STEM_LENGTH)) !== -1,
+  const [kind, ...otherKinds] = creditPrices.filter(({ label }) =>
+    kindStems(label).some((stem) => wordStartIndex(content, stem) !== -1),
   );
   const credits = [
     ...new Set(
@@ -897,7 +1037,8 @@ const creditVariant = (
     match.label === kind?.label
     ? {
         amount: match.amount,
-        label: `${match.label}, ${String(match.count)} ${creditWord(match.count)}`,
+        credits: match.count,
+        label: match.label,
         url: `${match.url}&credits=${String(match.count)}`,
       }
     : undefined;
@@ -928,8 +1069,10 @@ const paymentCardOf = (
 // the web chat.
 export const selectPayments = (
   widgets: readonly Widget[],
-  answer: string,
+  answerText: string,
 ): PaymentCard[] => {
+  // The words of a page's address are not the answer's.
+  const answer = amountText(answerText.replaceAll(PAYMENT_PAGE, ' '));
   const found = new Map<string, { index: number; item: PaymentCard }>();
 
   for (const widget of widgets) {
@@ -956,63 +1099,6 @@ export const selectPayments = (
 
   // Five fees make up a semester.
   return byIndex(found.values(), 6);
-};
-
-const MONTHS = [
-  'јануари',
-  'февруари',
-  'март',
-  'април',
-  'мај',
-  'јуни',
-  'јули',
-  'август',
-  'септември',
-  'октомври',
-  'ноември',
-  'декември',
-] as const;
-const NUMERIC_DATE =
-  /(?<!\d)(?<day>\d{1,2})\.\s?(?<month>\d{1,2})\.(?:\s?(?<year>\d{4})(?!\d))?/gu;
-const WRITTEN_DATE =
-  /(?<!\d)(?<day>\d{1,2})\.?\s+(?<name>јануари|февруари|март|април|мај|јуни|јули|август|септември|октомври|ноември|декември)(?:\s(?<year>\d{4})(?!\d))?/giu;
-
-type AnswerDate = { day: string; index: number; year: string | undefined };
-
-// Every date the answer writes as 18.1.2027, 18.01. or 18 јануари, its day as
-// "18.1".
-const answerDates = (answer: string): AnswerDate[] => [
-  ...answer.matchAll(NUMERIC_DATE).map(({ groups, index }) => ({
-    day: `${Number(groups?.['day'])}.${Number(groups?.['month'])}`,
-    index,
-    year: groups?.['year'],
-  })),
-  ...answer.matchAll(WRITTEN_DATE).map(({ groups, index }) => {
-    const name = groups?.['name']?.toLocaleLowerCase('mk');
-    const month = MONTHS.findIndex((candidate) => candidate === name);
-    return {
-      day: `${Number(groups?.['day'])}.${month + 1}`,
-      index,
-      year: groups?.['year'],
-    };
-  }),
-];
-
-// Where the answer writes the day; a date of another year is another day.
-const dayMentions = (
-  dates: readonly AnswerDate[],
-  isoDate: string,
-): number[] => {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const wanted = `${String(day)}.${String(month)}`;
-
-  return dates
-    .filter(
-      (date) =>
-        date.day === wanted &&
-        (date.year === undefined || date.year === String(year)),
-    )
-    .map(({ index }) => index);
 };
 
 // The sessions whose first or last day the answer gives, in its order. A date
@@ -1073,9 +1159,10 @@ const mentionedNames = (
 };
 
 // Schedules write "Калкулус/ Математика 1", so its courses' names count too.
-const examNames = ({ courses = [], title }: Exam): string[] => [
+const examNames = ({ courses = [], coursesEn = [], title }: Exam): string[] => [
   title,
   ...courses,
+  ...coursesEn,
 ];
 
 // The coming exams whose day the answer gives, soonest first. Many exams share

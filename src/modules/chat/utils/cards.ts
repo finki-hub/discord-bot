@@ -20,6 +20,7 @@ import { fullDate } from '@/translations/commands.js';
 import { translateTerm } from '@/translations/dictionaries.js';
 import { formats, labels } from '@/translations/labels.js';
 import { currentLanguage } from '@/translations/language.js';
+import { feeName, feeText } from '@/translations/locales/feeNames.js';
 
 import { type AnswerFacts, answerFacts } from './answerFacts.js';
 import {
@@ -31,6 +32,7 @@ import {
   type ExamSession,
   parseWidgets,
   type PaymentCard,
+  type PaymentVariant,
   type Person,
   type Room,
   selectAnnouncements,
@@ -290,6 +292,34 @@ const shownVariants = ({
     : { hidden: 0, shown: [...meant, ...others] };
 };
 
+// The fee's names and notes in the server's language. The data has them in
+// Macedonian, which the choice of cards needs.
+const translatedPayment = (payment: PaymentCard): PaymentCard => {
+  const language = currentLanguage();
+  const text = (value: string | undefined) =>
+    value === undefined ? undefined : feeText(language, value);
+  const label = ({ credits, label: name }: PaymentVariant): string =>
+    credits === undefined
+      ? feeName(language, name)
+      : `${feeName(language, name)}, ${formats.prerequisiteCredits(String(credits))}`;
+  const { amountNote, named, perItem, title, variants = [], when } = payment;
+
+  return {
+    ...payment,
+    amountNote: text(amountNote),
+    named: variants
+      .filter((variant) => named.includes(variant.label))
+      .map(label),
+    perItem: text(perItem),
+    title: feeName(language, title),
+    variants: variants.map((variant) => ({
+      ...variant,
+      label: label(variant),
+    })),
+    when: text(when),
+  };
+};
+
 // What a fee costs: one price for all of it, and the lines that explain it.
 const paymentPrice = (
   payment: PaymentCard,
@@ -369,8 +399,10 @@ const paymentEntry = (payment: PaymentCard): string => {
 // and codes are then left to the order pages.
 const MAX_PAYMENT_CARDS = 2;
 
-const paymentCards = (payments: readonly PaymentCard[]): EmbedBuilder[] =>
-  payments.length > MAX_PAYMENT_CARDS
+const paymentCards = (found: readonly PaymentCard[]): EmbedBuilder[] => {
+  const payments = found.map(translatedPayment);
+
+  return payments.length > MAX_PAYMENT_CARDS
     ? [
         card()
           .setTitle(labels.payments)
@@ -378,6 +410,7 @@ const paymentCards = (payments: readonly PaymentCard[]): EmbedBuilder[] =>
           .setFooter({ text: labels.fillPaymentOrderHint }),
       ]
     : payments.map(paymentCard);
+};
 
 // "12:00–15:00 · in 5 days"; Discord keeps the countdown current.
 const examTime = ({ date, ends, starts }: Exam): string | undefined => {
