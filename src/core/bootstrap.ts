@@ -32,6 +32,7 @@ export const bootstrap = async () => {
     logger.debug('No .env file found, using platform environment variables');
   }
 
+  await startHeartbeat(client);
   initAnalytics();
 
   await Promise.all([
@@ -52,6 +53,4 @@ export const bootstrap = async () => {
     logger.error(errorMessage);
     throw new Error(errorMessage, { cause: error });
   }
-
-  startHeartbeat(() => client.isReady());
 };
