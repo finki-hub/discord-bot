@@ -7,6 +7,7 @@ import { getToken } from '@/configuration/environment.js';
 import { client } from './client.js';
 import { registerCommands } from './commands/modules.js';
 import { attachEventListeners } from './utils/events.js';
+import { startHeartbeat } from './utils/heartbeat.js';
 import { initializeModules } from './utils/modules.js';
 import { attachProcessListeners } from './utils/process.js';
 
@@ -31,6 +32,7 @@ export const bootstrap = async () => {
     logger.debug('No .env file found, using platform environment variables');
   }
 
+  await startHeartbeat(client);
   initAnalytics();
 
   await Promise.all([
