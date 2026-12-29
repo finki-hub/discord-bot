@@ -30,7 +30,7 @@ const FEE_TEXTS: Readonly<Record<string, Translations>> = {
   'Се пресметува од бројот на кредити. Може да го внесете и рачно.': {
     en: 'Worked out from your credits. You can also type it in.',
     sq: 'Llogaritet nga kreditet e tua. Mund ta shkruash edhe vetë.',
-    tr: 'Kredilerine göre hesaplanır. Kendin de yazabilirsin.',
+    tr: 'Kredilerinize göre hesaplanır. Kendiniz de yazabilirsiniz.',
   },
 };
 
@@ -48,7 +48,7 @@ const FEE_NAMES: Readonly<Record<string, Translations>> = {
   'Внесете сами': {
     en: 'Enter it yourself',
     sq: 'Shkruaje vetë',
-    tr: 'Kendin gir',
+    tr: 'Kendiniz girin',
   },
   'Двогодишни магистерски студии': {
     en: "Two-year master's studies",
@@ -73,7 +73,7 @@ const FEE_NAMES: Readonly<Record<string, Translations>> = {
   'Дупликат индекс': {
     en: 'Duplicate record book',
     sq: 'Dublikatë e indeksit',
-    tr: 'Kopya karne',
+    tr: 'İkinci nüsha indeks',
   },
   'Е-УКИМ': { en: 'E-UKIM', sq: 'E-UKIM', tr: 'E-UKIM' },
   'Едногодишни магистерски студии': {
@@ -110,12 +110,12 @@ const FEE_NAMES: Readonly<Record<string, Translations>> = {
   Индекс: {
     en: 'Student record book (index)',
     sq: 'Indeksi',
-    tr: 'Öğrenci karnesi (indeks)',
+    tr: 'İndeks',
   },
   'Индекс-продолжение': {
     en: 'Extension book',
     sq: 'Indeks vazhdim',
-    tr: 'Devam karnesi',
+    tr: 'Devam indeksi',
   },
   Испишување: {
     en: 'Withdrawal from studies',

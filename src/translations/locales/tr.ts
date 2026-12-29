@@ -148,7 +148,7 @@ export const tr: Translations = {
     allCommands: ({ prompt, promptPrivate }) =>
       [
         'Bunlar kullanabileceğiniz tüm komutlardır. Komutları bu sunucuda veya özel mesajda kullanabilirsiniz.',
-        `Birinin mesajını yanıtlamak için mesaja sağ tıklayın (telefonda basılı tutun) ve **Apps** → **${prompt}** seçeneğini, yanıtı yalnızca sizin görmenizi istiyorsanız **${promptPrivate}** seçeneğini seçin.`,
+        `Birinin mesajını yanıtlamak için mesaja sağ tıklayın (telefonda basılı tutun) ve **Uygulamalar** → **${prompt}** seçeneğini, yanıtı yalnızca sizin görmenizi istiyorsanız **${promptPrivate}** seçeneğini seçin.`,
       ].join('\n\n'),
     allLinks: (command) =>
       `Bunlar mevcut tüm bağlantılardır. Her birini ${command} ile ayrıca alabilirsiniz.`,
@@ -316,7 +316,7 @@ export const tr: Translations = {
     'ги проверувам магистерските работи':
       'Yüksek lisans tezleri kontrol ediliyor',
     'ги проверувам огласите': 'Duyurular kontrol ediliyor',
-    'ги проверувам партнерските компании': 'Ortak şirketler kontrol ediliyor',
+    'ги проверувам партнерските компании': 'Partner şirketler kontrol ediliyor',
     'ги проверувам податоците за вработените':
       'Kadro bilgileri kontrol ediliyor',
     'ги проверувам предметите': 'Dersler kontrol ediliyor',
