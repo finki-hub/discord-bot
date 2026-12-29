@@ -278,7 +278,7 @@ export const tr: Translations = {
     configValue: 'Yapılandırma değeri',
     course: 'Ders',
     link: 'Bağlantı',
-    private: 'Yanıtı yalnızca sana göster',
+    private: 'Yanıtı yalnızca size göster',
     professor: 'Öğretim üyesi',
     question: 'Soru',
     reasoning: 'Yanıttan önce düşünmeyi etkinleştir (model destekliyorsa)',
