@@ -5,7 +5,7 @@
     "discord-api-types": "^0.38.65",
     "discord.js": "^14.29.0",
     "eventsource-parser": "^4.1.4",
-    "posthog-node": "^6.13.5",
+    "posthog-node": "^6.14.0",
     "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0",
     "winston-transport": "^4.9.0",
