@@ -29,6 +29,7 @@ import {
   type ConsultationSlot,
   type Course,
   type Exam,
+  examGroups,
   type ExamSession,
   parseWidgets,
   type PaymentCard,
@@ -426,7 +427,7 @@ const examTime = ({ date, ends, starts }: Exam): string | undefined => {
   return `${hours} · <t:${epochMilliseconds / 1_000}:R>`;
 };
 
-const examLines = (exam: Exam): string => {
+const examLines = (exam: Exam, showSession: boolean): string => {
   const when = [fullDate(exam.date), examTime(exam)]
     .filter((part) => part !== undefined)
     .join(' · ');
@@ -438,17 +439,39 @@ const examLines = (exam: Exam): string => {
     `**${translateCourseText(exam.title)}**`,
     when,
     where,
-    sessionDisplayName(exam.session),
+    showSession ? sessionDisplayName(exam.session) : '',
   ]
     .filter((line) => line !== '')
     .join('\n');
 };
 
 // All the exams share one card, so a list of them leaves room for others.
-const examsCard = (exams: readonly Exam[]): EmbedBuilder =>
-  card()
+const examsCard = (exams: readonly Exam[]): EmbedBuilder => {
+  const sessions = new Set(exams.map((exam) => exam.session));
+  const [session] = sessions.size === 1 ? sessions : [];
+  const groups = examGroups(exams);
+  const lines = (listed: readonly Exam[]) =>
+    listed.map((exam) => examLines(exam, session === undefined));
+
+  return card()
     .setTitle(labels.exams)
-    .setDescription(clip(exams.map(examLines).join('\n\n'), 4_000));
+    .setDescription(
+      clip(
+        [
+          ...(session === undefined ? [] : [sessionDisplayName(session)]),
+          ...(groups === undefined
+            ? lines(exams)
+            : [
+                `### ${labels.mandatoryExams}`,
+                ...lines(groups.mandatory),
+                `### ${labels.electiveExams}`,
+                ...lines(groups.elective),
+              ]),
+        ].join('\n\n'),
+        4_000,
+      ),
+    );
+};
 
 // The answer already gives the dates, so a card is worth its place only for the
 // schedule, once it is published and not already linked.

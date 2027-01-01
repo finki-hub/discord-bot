@@ -194,6 +194,8 @@ const ExamSchema = z.object({
   coursesEn: NAMES,
   date: DATE,
   ends: TIME.optional().catch(undefined),
+  // Known only when the exams were looked up for a program.
+  mandatory: z.boolean().optional().catch(undefined),
   rooms: TEXT,
   session: z.string().trim().min(1),
   starts: TIME.optional().catch(undefined),
@@ -1172,8 +1174,23 @@ const examNames = ({ courses = [], coursesEn = [], title }: Exam): string[] => [
   ...coursesEn,
 ];
 
-// The coming exams whose day the answer gives, soonest first. Many exams share
-// a day, so one from a list of several courses must also be named.
+// The exams of a program in two groups, when it has both kinds among them.
+export const examGroups = (
+  exams: readonly Exam[],
+): undefined | { elective: Exam[]; mandatory: Exam[] } => {
+  const mandatory = exams.filter((exam) => exam.mandatory === true);
+  const elective = exams.filter((exam) => exam.mandatory === false);
+
+  return mandatory.length > 0 &&
+    elective.length > 0 &&
+    mandatory.length + elective.length === exams.length
+    ? { elective, mandatory }
+    : undefined;
+};
+
+// The coming exams whose day the answer gives, mandatory ones first, then
+// soonest first. Many exams share a day, so one from a list of several courses
+// must also be named.
 export const selectExams = (
   widgets: readonly Widget[],
   { answer, now, question }: CardContext,
@@ -1208,9 +1225,13 @@ export const selectExams = (
     }
   }
 
-  return found
+  const exams = found
     .values()
     .toArray()
-    .toSorted((a, b) => (examOrder(a) < examOrder(b) ? -1 : 1))
-    .slice(0, MAX_EXAMS);
+    .toSorted((a, b) => (examOrder(a) < examOrder(b) ? -1 : 1));
+  const groups = examGroups(exams);
+
+  return (
+    groups === undefined ? exams : [...groups.mandatory, ...groups.elective]
+  ).slice(0, MAX_EXAMS);
 };

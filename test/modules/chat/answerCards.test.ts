@@ -754,8 +754,58 @@ describe('payment cards', () => {
     expect(card?.title).toBe('Испити');
     expect(card?.description).toBe(
       [
-        '**Математика 3**\n20.01.2027 · 12:00–15:00 · <t:1800442800:R>\n315, 117 · ТМФ\n2026/2027 Јануари',
+        '2026/2027 Јануари',
+        '**Математика 3**\n20.01.2027 · 12:00–15:00 · <t:1800442800:R>\n315, 117 · ТМФ',
+        '**Дискретна**\n25.01.2027',
+      ].join('\n\n'),
+    );
+  });
+
+  test('groups the exams of a program, mandatory ones first', () => {
+    const [january] = exams.items;
+    const [card] = embedsOf(
+      [
+        {
+          items: [
+            { ...january, date: '2027-01-20', mandatory: false },
+            { ...january, mandatory: true, title: 'Алгоритми' },
+          ],
+          type: 'exams',
+        },
+      ],
+      'Дискретна е на 20.01.2027, а Алгоритми на 25.01.2027.',
+    );
+
+    expect(card?.description).toBe(
+      [
+        '2026/2027 Јануари',
+        '### Задолжителни',
+        '**Алгоритми**\n25.01.2027',
+        '### Изборни',
+        '**Дискретна**\n20.01.2027',
+      ].join('\n\n'),
+    );
+  });
+
+  test('names the session of each exam when they differ', () => {
+    const [january] = exams.items;
+    const [card] = embedsOf(
+      [
+        {
+          items: [
+            january,
+            { ...january, date: '2027-06-10', session: '2026/2027 Јуни' },
+          ],
+          type: 'exams',
+        },
+      ],
+      'Дискретна е на 25.01.2027 и на 10.06.2027.',
+    );
+
+    expect(card?.description).toBe(
+      [
         '**Дискретна**\n25.01.2027\n2026/2027 Јануари',
+        '**Дискретна**\n10.06.2027\n2026/2027 Јуни',
       ].join('\n\n'),
     );
   });
@@ -775,7 +825,7 @@ describe('payment cards', () => {
       'Веројатност и статистика е на 20.01.2027.',
     );
     expect(longer?.description).toBe(
-      '**Веројатност и статистика**\n20.01.2027\nЈануари',
+      'Јануари\n\n**Веројатност и статистика**\n20.01.2027',
     );
     expect(
       embedsOf(
